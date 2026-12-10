@@ -8,6 +8,7 @@ const URL_ = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, ''
 const KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim()
 
 export const CLOUD = Boolean(URL_ && KEY)
+export const SUPABASE_URL = URL_
 export const PHOTO_BUCKET = 'fotos'
 
 // Supabase solo inicia sesión con correo: el usuario del panel se guarda
@@ -20,7 +21,7 @@ export const userToEmail = (user) => {
 export const emailToUser = (email = '') => email.replace(`@${USER_DOMAIN}`, '')
 
 // Las llaves nuevas (sb_publishable_…) no son JWT: van solo en `apikey`.
-const headers = () => (KEY.startsWith('sb_') ? { apikey: KEY } : { apikey: KEY, Authorization: `Bearer ${KEY}` })
+export const headers = () => (KEY.startsWith('sb_') ? { apikey: KEY } : { apikey: KEY, Authorization: `Bearer ${KEY}` })
 
 /** Lee la fila del menú. Devuelve `null` si la base todavía está vacía. */
 export async function fetchTienda() {

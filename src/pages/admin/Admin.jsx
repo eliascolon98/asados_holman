@@ -16,6 +16,7 @@ import {
   LogOut,
   Palette,
   Pencil,
+  ReceiptText,
   Plus,
   Search,
   Store,
@@ -31,12 +32,14 @@ import { BADGES } from '../../data/defaultData'
 import { FoodImage, WhatsAppIcon } from '../../components/ui'
 import { StatusPill } from '../../components/Header'
 import ProductEditor, { blankProduct } from './ProductEditor'
+import OrdersSection from './Orders'
 import '../../styles/admin.css'
 import { AField, Card, Confirm, ImageInput, MoneyInput, Segmented, Toggle } from './kit'
 
 const SESSION_KEY = 'almuerzos:admin'
 
 const NAV = [
+  { id: 'orders', label: 'Pedidos', icon: ReceiptText },
   { id: 'menu', label: 'Menú', icon: UtensilsCrossed },
   { id: 'categories', label: 'Categorías', icon: Tags },
   { id: 'business', label: 'Negocio', icon: Store },
@@ -831,7 +834,7 @@ export default function Admin() {
   const cloudAuth = useCloudAuth()
   const [pinOk, setPinOk] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1')
   const authed = CLOUD ? cloudAuth.status === 'in' : pinOk
-  const [tab, setTab] = useState(() => sessionStorage.getItem(SESSION_KEY + ':tab') || 'menu')
+  const [tab, setTab] = useState(() => sessionStorage.getItem(SESSION_KEY + ':tab') || 'orders')
   const [editing, setEditing] = useState(null)
   const [confirmState, setConfirmState] = useState(null)
 
@@ -926,6 +929,7 @@ export default function Admin() {
 
         <AnimatePresence mode="wait">
           <motion.div key={tab} className="a-content" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
+            {tab === 'orders' && <OrdersSection confirm={setConfirmState} />}
             {tab === 'menu' && <MenuSection onEdit={setEditing} confirm={setConfirmState} />}
             {tab === 'categories' && <CategoriesSection confirm={setConfirmState} />}
             {tab === 'business' && <BusinessSection />}

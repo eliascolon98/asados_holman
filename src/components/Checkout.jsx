@@ -22,6 +22,7 @@ import { useToast } from '../lib/toast'
 import { useEscape, useLockBody, useMediaQuery } from '../lib/hooks'
 import { formatPhone, isValidPhone, money, prettyTime, vibrate } from '../lib/format'
 import { buildOrderMessage, computeTotals, newOrderId, PAYMENT_LABELS, waLink } from '../lib/whatsapp'
+import { logOrder, orderRecord } from '../lib/orders'
 import { Backdrop, FoodImage, RollingNumber, WhatsAppIcon } from './ui'
 
 const STEPS = ['Entrega', 'Pago', 'Confirmar']
@@ -173,6 +174,7 @@ export default function Checkout({ status, onClose, onDone }) {
     saveCustomer({ ...customer, mode: order.mode, payment: order.payment })
     saveLastOrder({ items: cart.items, date: Date.now(), total: totals.total })
     window.open(url, '_blank', 'noopener')
+    logOrder(orderRecord({ id, items: cart.items, customer, order, totals }))
     vibrate([20, 60, 20])
     onDone({ id, url, total: totals.total, name: customer.name.trim().split(' ')[0] })
   }
