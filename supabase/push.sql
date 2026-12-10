@@ -40,6 +40,12 @@ drop policy if exists "push: borrar mis celulares" on public.push_subs;
 create policy "push: borrar mis celulares" on public.push_subs
   for delete to authenticated using (user_id = auth.uid());
 
+-- Permisos para la función avisar-pedido (usa el rol service_role; en proyectos nuevos
+-- de Supabase las tablas creadas por SQL no le dan acceso automáticamente)
+grant select, update (notified_at) on public.pedidos to service_role;
+grant select, delete on public.push_subs to service_role;
+grant select on public.admins to service_role;
+
 -- 4) Al entrar un pedido, avisar (si algo falla, el pedido se guarda igual)
 create or replace function public._avisar_pedido()
 returns trigger
