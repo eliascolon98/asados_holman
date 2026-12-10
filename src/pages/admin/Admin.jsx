@@ -46,7 +46,9 @@ const NAV = [
   { id: 'business', label: 'Negocio', icon: Store },
   { id: 'schedule', label: 'Horario', icon: CalendarClock },
   { id: 'brand', label: 'Marca', icon: Palette },
-  { id: 'data', label: 'Datos', icon: Database },
+  // Copia de seguridad y PIN: solo en modo local. Con Supabase todo vive en la nube
+  // y el botón de restaurar el menú de ejemplo borraría el menú real.
+  ...(CLOUD ? [] : [{ id: 'data', label: 'Datos', icon: Database }]),
 ]
 
 /* ---------------- Login con PIN ---------------- */
@@ -910,7 +912,10 @@ export default function Admin() {
   const [pinOk, setPinOk] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1')
   const authed = CLOUD ? cloudAuth.status === 'in' : pinOk
   const alerts = useOrderAlerts(authed)
-  const [tab, setTab] = useState(() => sessionStorage.getItem(SESSION_KEY + ':tab') || 'orders')
+  const [tab, setTab] = useState(() => {
+    const saved = sessionStorage.getItem(SESSION_KEY + ':tab')
+    return NAV.some((n) => n.id === saved) ? saved : 'orders'
+  })
   const [editing, setEditing] = useState(null)
   const [confirmState, setConfirmState] = useState(null)
 
