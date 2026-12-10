@@ -485,7 +485,7 @@ function BusinessSection() {
         </AField>
       </Card>
 
-      <Card title="Entregas" subtitle="Domicilio, recogida y pedido mínimo">
+      <Card title="Entregas" subtitle="Domicilio, recogida y tiempo de entrega">
         <div className="a-stack">
           <Toggle label="Domicilios" hint="Llevamos el pedido a la dirección del cliente" checked={config.deliveryEnabled} onChange={(v) => updateConfig({ deliveryEnabled: v })} />
           <Toggle label="Recoger en el local" hint="El cliente pasa por su pedido" checked={config.pickupEnabled} onChange={(v) => updateConfig({ pickupEnabled: v })} />
@@ -519,9 +519,6 @@ function BusinessSection() {
           )}
         </AnimatePresence>
         <div className="a-grid-2">
-          <AField label="Pedido mínimo" hint="Vacío = sin mínimo">
-            <MoneyInput value={config.minOrder} onChange={(minOrder) => updateConfig({ minOrder })} />
-          </AField>
           <AField label="Tiempo de entrega">
             <input value={config.deliveryTime} onChange={set('deliveryTime')} placeholder="30–45 min" />
           </AField>

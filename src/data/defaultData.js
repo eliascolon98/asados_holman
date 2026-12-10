@@ -23,7 +23,6 @@ export const DEFAULT_CONFIG = {
   deliveryFeeMode: 'fixed', // 'fixed' | 'confirm'
   deliveryFee: 4000,
   freeDeliveryFrom: 60000, // 0 = sin domicilio gratis
-  minOrder: 15000,
   storeMode: 'auto', // 'auto' | 'open' | 'closed'
   allowOrdersWhenClosed: false,
   closedMessage: 'Ya cerramos la cocina por hoy. ¡Te esperamos mañana!',

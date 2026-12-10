@@ -305,6 +305,8 @@ export default function ProductEditor({ initial, onClose, onDelete }) {
             <span className="field-label">Opciones para personalizar</span>
             <span className="field-hint" style={{ marginBottom: 10 }}>
               Proteína, principio, bebida, término, extras con costo… El cliente las elige al pedir.
+              <br />
+              <b>Déjalo vacío si el plato ya viene completo:</b> el cliente lo agrega al carrito con un solo toque.
             </span>
             <AnimatePresence initial={false}>
               {p.optionGroups.map((g, i) => (

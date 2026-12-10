@@ -23,21 +23,9 @@ function Progress({ label, value, goal, done }) {
 export function CartGoals() {
   const { config } = useStore()
   const { subtotal } = useCart()
-  const showMin = config.minOrder > 0 && subtotal < config.minOrder
   const showFree = config.deliveryEnabled && config.deliveryFeeMode === 'fixed' && config.freeDeliveryFrom > 0
-  if (!showMin && !showFree) return null
-  return showMin ? (
-    <Progress
-      value={subtotal}
-      goal={config.minOrder}
-      label={
-        <>
-          Te faltan <b>{money(config.minOrder - subtotal)}</b> para el pedido mínimo
-        </>
-      }
-      done="¡Listo el pedido mínimo!"
-    />
-  ) : (
+  if (!showFree) return null
+  return (
     <Progress
       value={subtotal}
       goal={config.freeDeliveryFrom}
@@ -125,14 +113,12 @@ function Upsell({ onOpenProduct }) {
 }
 
 export function CartDrawer({ onClose, onCheckout, onEdit, onOpenProduct }) {
-  const { config, imageFor } = useStore()
+  const { imageFor } = useStore()
   const cart = useCart()
   const { toast } = useToast()
   const isDesktop = useMediaQuery('(min-width: 860px)')
   useLockBody(true)
   useEscape(onClose)
-
-  const belowMin = config.minOrder > 0 && cart.subtotal < config.minOrder
 
   const clearAll = () => {
     const backup = cart.items
@@ -238,9 +224,9 @@ export function CartDrawer({ onClose, onCheckout, onEdit, onOpenProduct }) {
                   <RollingNumber value={money(cart.subtotal)} />
                 </strong>
               </div>
-              <motion.button className="btn btn-primary btn-block btn-lg" whileTap={{ scale: 0.97 }} disabled={belowMin} onClick={onCheckout}>
-                {belowMin ? `Mínimo ${money(config.minOrder)}` : 'Continuar con mis datos'}
-                {!belowMin && <ArrowRight size={18} />}
+              <motion.button className="btn btn-primary btn-block btn-lg" whileTap={{ scale: 0.97 }} onClick={onCheckout}>
+                Continuar con mis datos
+                <ArrowRight size={18} />
               </motion.button>
             </div>
           </>
