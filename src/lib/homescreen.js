@@ -1,41 +1,40 @@
 // "Agregar a pantalla de inicio": la tienda y el admin son dos apps distintas.
-// Mientras el admin está abierto, Safari/Chrome ven el manifiesto e ícono del admin,
-// que abre directo en el panel (/?app=admin → #/admin).
+// index.html elige el manifiesto e ícono al cargar (el iPhone los lee en ese momento);
+// aquí solo se mantiene la dirección /?app=admin mientras el admin está abierto,
+// porque iOS descarta lo que va después del "#".
 
-function setHead(selector, attr, value) {
-  const el = document.querySelector(selector)
-  if (!el) return null
-  const before = el.getAttribute(attr)
-  el.setAttribute(attr, value)
-  return () => el.setAttribute(attr, before)
+const ADMIN_Q = '?app=admin'
+const HEAD = {
+  manifest: ['link[rel="manifest"]', 'href', '/admin.webmanifest', '/manifest.webmanifest'],
+  icon: ['link[rel="apple-touch-icon"]', 'href', '/admin-touch-icon.png', '/apple-touch-icon.png'],
+  title: ['meta[name="apple-mobile-web-app-title"]', 'content', 'Fogón Admin', 'El Fogón'],
+  theme: ['meta[name="theme-color"]', 'content', '#2B211C', '#E4572E'],
 }
 
-// iOS toma la dirección de la página al agregar a inicio y descarta lo que va después
-// del "#", así que en el admin la dirección lleva ?app=admin (se conserva history.state
-// para no confundir al router).
-const ADMIN_Q = '?app=admin'
+function setHead(admin) {
+  for (const [selector, attr, adminValue, shopValue] of Object.values(HEAD)) {
+    document.querySelector(selector)?.setAttribute(attr, admin ? adminValue : shopValue)
+  }
+}
+
+// Se conserva history.state para no confundir al router
 const swapUrl = (search) => history.replaceState(history.state, '', '/' + search + location.hash)
 
 export function useAdminHomescreen() {
   if (location.search !== ADMIN_Q) swapUrl(ADMIN_Q)
-  const undo = [
-    () => location.search === ADMIN_Q && !location.hash.startsWith('#/admin') && swapUrl(''),
-    setHead('link[rel="manifest"]', 'href', '/admin.webmanifest'),
-    setHead('link[rel="apple-touch-icon"]', 'href', '/admin-touch-icon.png'),
-    setHead('meta[name="apple-mobile-web-app-title"]', 'content', 'Fogón Admin'),
-    setHead('meta[name="theme-color"]', 'content', '#2B211C'),
-  ]
-  return () => undo.forEach((fn) => fn?.())
+  setHead(true)
+  return () => {
+    if (location.hash.startsWith('#/admin')) return
+    if (location.search === ADMIN_Q) swapUrl('')
+    setHead(false)
+  }
 }
 
-/** Si la app se abrió desde el ícono del admin, ir al panel. */
+/** Abierta desde el ícono del admin (/?app=admin): ir al panel. */
 export function openAdminFromIcon() {
-  const q = new URLSearchParams(location.search)
-  if (q.get('app') === 'admin' && !location.hash.startsWith('#/admin')) {
-    // Abierta desde el ícono del admin: ir al panel (si venía de otra ruta, quitar la marca)
-    const hash = location.hash && location.hash !== '#/' ? location.hash : '#/admin'
-    history.replaceState(null, '', (hash === '#/admin' ? '/' + ADMIN_Q : '/') + hash)
-  }
+  if (!new URLSearchParams(location.search).has('app') || location.hash.startsWith('#/admin')) return
+  const toAdmin = !location.hash || location.hash === '#'
+  history.replaceState(null, '', toAdmin ? '/' + ADMIN_Q + '#/admin' : '/' + location.hash)
 }
 
 /** Service worker: guarda la tienda en el celular (y recibe las notificaciones). */

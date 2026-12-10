@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { Link } from 'react-router'
 import { useStore } from '../lib/store'
 import { loadLastOrder, useCart } from '../lib/cart'
 import { useToast } from '../lib/toast'
@@ -101,9 +100,10 @@ export default function Shop() {
             <a className="btn btn-wa" href={waLink(config.whatsapp, `Hola ${config.name} 👋, tengo una pregunta`)} target="_blank" rel="noopener noreferrer">
               <WhatsAppIcon /> Escríbenos
             </a>
-            <Link to="/admin" className="admin-link">
+            {/* Carga completa (no navegación interna): así el celular lee el ícono y manifiesto del admin */}
+            <a href="/?app=admin#/admin" className="admin-link">
               Administrar
-            </Link>
+            </a>
           </div>
         </div>
       </footer>

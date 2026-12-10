@@ -3,12 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <!-- Ícono al agregar la tienda a la pantalla de inicio (iPhone y Android) -->
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="apple-mobile-web-app-title" content="El Fogón" />
+    <!-- Ícono y manifiesto para "Agregar a inicio". El iPhone lee el manifiesto al cargar
+         la página, así que se elige aquí: tienda o admin (/?app=admin o #/admin). -->
+    <script>
+      (function () {
+        var admin = /[?&]app=admin\b/.test(location.search) || location.hash.indexOf('#/admin') === 0
+        var head = document.head
+        function add(tag, attrs) {
+          var el = document.createElement(tag)
+          for (var k in attrs) el.setAttribute(k, attrs[k])
+          head.appendChild(el)
+        }
+        add('link', { rel: 'apple-touch-icon', href: admin ? '/admin-touch-icon.png' : '/apple-touch-icon.png' })
+        add('link', { rel: 'manifest', href: admin ? '/admin.webmanifest' : '/manifest.webmanifest' })
+        add('meta', { name: 'apple-mobile-web-app-title', content: admin ? 'Fogón Admin' : 'El Fogón' })
+        add('meta', { name: 'theme-color', content: admin ? '#2B211C' : '#E4572E' })
+      })()
+    </script>
+    <noscript><link rel="manifest" href="/manifest.webmanifest" /></noscript>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#E4572E" />
     <meta name="description" content="Almuerzos caseros, calientitos y a tiempo. Arma tu pedido en segundos y te llega directo por WhatsApp." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

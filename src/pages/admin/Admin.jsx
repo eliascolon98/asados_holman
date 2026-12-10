@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CLOUD, emailToUser, getSupabase, saveTienda, userToEmail } from '../../lib/supabase'
 import { AnimatePresence, motion, useAnimate } from 'motion/react'
-import { Link } from 'react-router'
 import {
   ArrowDown,
   ArrowUp,
@@ -107,9 +106,9 @@ function PinGate({ onOk }) {
           )}
         </div>
         <small className="pin-hint">PIN inicial: 1234 (cámbialo en “Datos”)</small>
-        <Link to="/" className="link-btn">
+        <a href="/" className="link-btn">
           ← Volver a la tienda
-        </Link>
+        </a>
       </motion.div>
     </div>
   )
@@ -203,9 +202,9 @@ function CloudLogin({ auth }) {
             </form>
           </>
         )}
-        <Link to="/" className="link-btn">
+        <a href="/" className="link-btn">
           ← Volver a la tienda
-        </Link>
+        </a>
       </motion.div>
     </div>
   )
@@ -620,7 +619,7 @@ function GameCard() {
               <li>El cupón (ej. FOGON-7K2P9Q) se descuenta del subtotal, sin el domicilio, y se usa <b>una sola vez</b>.</li>
               <li>Sin código se puede practicar, pero sin premio.</li>
             </ul>
-            <a className="btn btn-ghost btn-sm" href="#/juego" target="_blank" rel="noopener">
+            <a className="btn btn-ghost btn-sm" href="/#/juego" target="_blank" rel="noopener">
               <ExternalLink size={15} /> Ver el juego
             </a>
           </motion.div>
@@ -984,7 +983,7 @@ export default function Admin() {
           ))}
         </nav>
         <div className="a-side-foot">
-          <a className="btn btn-ghost btn-block" href="#/" target="_blank" rel="noopener">
+          <a className="btn btn-ghost btn-block" href="/" target="_blank" rel="noopener">
             <ExternalLink size={16} /> Ver tienda
           </a>
           <button
@@ -1003,7 +1002,7 @@ export default function Admin() {
           </div>
           <div className="a-top-actions">
             <SavedBadge />
-            <a className="btn btn-ghost btn-sm a-view" href="#/" target="_blank" rel="noopener">
+            <a className="btn btn-ghost btn-sm a-view" href="/" target="_blank" rel="noopener">
               <ExternalLink size={15} /> <span>Ver tienda</span>
             </a>
           </div>
