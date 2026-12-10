@@ -2,6 +2,7 @@
 // (1080 × 1920). Se dibujan en un <canvas> con los platos de la tienda y el
 // estilo de los menús impresos: madera, cinta roja, mostaza y el número abajo.
 import { availableToday, DAYS, DAYS_SHORT, money, prettyTime } from './format'
+import qrcode from 'qrcode-generator'
 import { fullUrl, sized } from './images'
 import { isDrinkCategory } from './store'
 
@@ -783,6 +784,44 @@ function waIcon(ctx, cx, cy, r) {
 
 const FOOTER_H = 330
 
+/** Código QR (módulos negros sobre blanco) que abre `text`, dentro de un cuadro blanco redondeado. */
+function qrBlock(ctx, text, x, y, size) {
+  const qr = qrcode(0, 'M')
+  qr.addData(text)
+  qr.make()
+  const n = qr.getModuleCount()
+  ctx.save()
+  ctx.shadowColor = 'rgb(0 0 0 / 35%)'
+  ctx.shadowBlur = 24
+  ctx.shadowOffsetY = 8
+  roundRect(ctx, x, y, size, size, 28)
+  ctx.fillStyle = '#fff'
+  ctx.fill()
+  ctx.restore()
+  // Margen blanco alrededor para que el lector lo encuentre fácil
+  const pad = 22
+  const cell = Math.floor((size - pad * 2) / n)
+  const off = (size - cell * n) / 2
+  ctx.fillStyle = '#1b120b'
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (qr.isDark(r, c)) ctx.fillRect(x + off + c * cell, y + off + r * cell, cell, cell)
+    }
+  }
+}
+
+/** Escribe `text` centrado en `cx`, achicando la letra hasta que quepa en `maxW`. */
+function fitText(ctx, text, cx, cy, maxW, { weight = 800, size = 100, min = 30, family = DISPLAY } = {}) {
+  let sz = size
+  ctx.font = `${weight} ${sz}px ${family}`
+  while (sz > min && ctx.measureText(text).width > maxW) {
+    sz -= 2
+    ctx.font = `${weight} ${sz}px ${family}`
+  }
+  ctx.fillText(text, cx, cy)
+  return sz
+}
+
 function drawFooter(ctx, W, H, { phone, link, nequi }) {
   const y0 = H - FOOTER_H
   ctx.save()
@@ -802,30 +841,52 @@ function drawFooter(ctx, W, H, { phone, link, nequi }) {
   ctx.fill()
   ctx.restore()
 
+  // QR a la derecha; los datos de contacto ocupan el resto
+  const qrSize = 252
+  const qrX = W - 54 - qrSize
+  const qrY = y0 + 44
+  if (link) qrBlock(ctx, link, qrX, qrY, qrSize)
+  const left = 48
+  const right = link ? qrX - 36 : W - 48
+  const cx = (left + right) / 2
+  const maxW = right - left
+
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = MUSTARD
-  ctx.font = `800 44px ${DISPLAY}`
-  ctx.fillText('PEDIDOS POR WHATSAPP', W / 2, y0 + 78)
+  fitText(ctx, 'PEDIDOS POR WHATSAPP', cx, y0 + 80, maxW, { size: 44 })
 
-  ctx.font = `800 104px ${DISPLAY}`
-  const pw = ctx.measureText(phone).width
-  const iconR = 50
-  const total = iconR * 2 + 26 + pw
-  const x = (W - total) / 2
-  waIcon(ctx, x + iconR, y0 + 170, iconR)
+  // Teléfono con el ícono de WhatsApp, del tamaño que quepa
+  const iconGap = 22
+  let size = 100
+  ctx.font = `800 ${size}px ${DISPLAY}`
+  while (size > 60 && size + iconGap + ctx.measureText(phone).width > maxW) {
+    size -= 2
+    ctx.font = `800 ${size}px ${DISPLAY}`
+  }
+  const iconR = size / 2
+  const total = iconR * 2 + iconGap + ctx.measureText(phone).width
+  const x = cx - total / 2
+  waIcon(ctx, x + iconR, y0 + 172, iconR)
   ctx.textAlign = 'left'
   ctx.fillStyle = '#fff'
   ctx.save()
   ctx.shadowColor = 'rgb(0 0 0 / 30%)'
   ctx.shadowOffsetY = 5
-  ctx.fillText(phone, x + iconR * 2 + 26, y0 + 176)
+  ctx.fillText(phone, x + iconR * 2 + iconGap, y0 + 178)
   ctx.restore()
 
   ctx.textAlign = 'center'
-  ctx.font = `600 40px ${BODY}`
   ctx.fillStyle = 'rgb(255 255 255 / 92%)'
-  ctx.fillText(`${prettyLink(link)}${nequi ? '  ·  Pagos por Nequi' : ''}`, W / 2, y0 + 268)
+  if (link) {
+    fitText(ctx, `Escanea o entra a ${prettyLink(link)}`, cx, y0 + 258, maxW, { weight: 600, size: 34, min: 24, family: BODY })
+    if (nequi) {
+      ctx.fillStyle = MUSTARD
+      fitText(ctx, 'Pagos por Nequi', cx, y0 + 300, maxW, { weight: 700, size: 30, min: 22, family: BODY })
+    }
+  } else {
+    fitText(ctx, nequi ? 'Pagos por Nequi' : '', cx, y0 + 268, maxW, { weight: 600, size: 40, min: 24, family: BODY })
+  }
 }
 
 /** Dibuja la pieza en un canvas nuevo. `scale` < 1 para miniaturas. */

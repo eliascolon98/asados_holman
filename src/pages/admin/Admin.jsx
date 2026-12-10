@@ -103,9 +103,9 @@ function PinGate({ onOk }) {
           ))}
         </div>
         <div className="pin-pad">
-          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k, i) =>
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k) =>
             k === '' ? (
-              <span key={i} />
+              <span key="blank" />
             ) : (
               <motion.button key={k} whileTap={{ scale: 0.88 }} onClick={() => (k === 'del' ? setPin((p) => p.slice(0, -1)) : press(k))} aria-label={k === 'del' ? 'Borrar' : k}>
                 {k === 'del' ? <Delete size={22} /> : k}
