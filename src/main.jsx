@@ -7,6 +7,7 @@ import { ToastProvider } from './lib/toast'
 import Shop from './pages/Shop'
 
 const Admin = lazy(() => import('./pages/admin/Admin'))
+const Game = lazy(() => import('./pages/Game'))
 import './styles/base.css'
 import './styles/shop.css'
 
@@ -22,6 +23,14 @@ createRoot(document.getElementById('root')).render(
                 <CartProvider>
                   <Shop />
                 </CartProvider>
+              }
+            />
+            <Route
+              path="/juego"
+              element={
+                <Suspense fallback={<div className="game" />}>
+                  <Game />
+                </Suspense>
               }
             />
             <Route

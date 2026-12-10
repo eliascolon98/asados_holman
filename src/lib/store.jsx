@@ -25,6 +25,7 @@ function normalize(d = {}) {
       schedule: { ...base.config.schedule, ...c.schedule },
       payments: { ...base.config.payments, ...c.payments },
       paymentInfo: { ...base.config.paymentInfo, ...c.paymentInfo },
+      game: { ...base.config.game, ...c.game },
     },
     categories: Array.isArray(d.categories) ? d.categories : base.categories,
     products: Array.isArray(d.products) ? d.products : base.products,

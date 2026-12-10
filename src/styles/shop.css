@@ -2115,3 +2115,95 @@
     padding-bottom: 60px;
   }
 }
+
+/* Cupón del mini juego en el checkout */
+.coupon-apply {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 14px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--line);
+  background: var(--surface-2);
+}
+.coupon-apply.is-on {
+  border-color: var(--brand);
+  background: var(--brand-softer);
+}
+.coupon-apply-icon {
+  font-size: 1.4rem;
+}
+.coupon-apply strong {
+  display: block;
+  font-size: 0.92rem;
+}
+.coupon-apply small {
+  display: block;
+  color: var(--ink-3);
+  font-size: 0.78rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ticket-sum .ticket-discount {
+  color: var(--green);
+  font-weight: 700;
+}
+
+/* Invitación al mini juego en la pantalla final */
+.game-cta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: linear-gradient(135deg, #fff1df, #ffe0c4);
+  border: 1.5px solid color-mix(in oklab, var(--brand) 30%, white);
+  text-align: left;
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 0.15s;
+}
+.game-cta:active {
+  transform: scale(0.98);
+}
+.game-cta > span:first-child {
+  font-size: 2rem;
+  animation: game-bob 1.6s ease-in-out infinite;
+}
+.game-cta strong {
+  display: block;
+  font-family: var(--font-display);
+}
+.game-cta small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 0.82rem;
+}
+@keyframes game-bob {
+  50% {
+    transform: translateY(-4px) rotate(-6deg);
+  }
+}
+.coupon-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin: 8px 14px;
+}
+.coupon-entry input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.coupon-entry-error {
+  grid-column: 1 / -1;
+  color: var(--red);
+  font-weight: 600;
+  font-size: 0.82rem;
+}

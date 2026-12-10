@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Ban, Bell, Bike, Check, ChevronDown, MessageCircle, RefreshCw, RotateCcw, Store, Trash2, TrendingDown, TrendingUp } from 'lucide-react'
+import { gameInfo, prettyCode } from '../../lib/game-api'
 import { deleteOrder, fetchOrders, isActive, nextStep, setOrderStatus, statusLabel } from '../../lib/orders'
 import { askNotify, chime, notifySupported, wakeSupported } from '../../lib/alerts'
 import { CLOUD } from '../../lib/supabase'
@@ -186,6 +187,45 @@ function Progress({ o }) {
   )
 }
 
+/** Código de juego del pedido, cómo le fue y si usó un cupón. */
+function GameInfo({ o }) {
+  const [info, setInfo] = useState(null)
+  useEffect(() => {
+    if (!o.game_code) return
+    let alive = true
+    gameInfo(o.game_code)
+      .then((i) => alive && setInfo(i))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [o.game_code, o.status])
+  if (!o.game_code && !o.coupon_code) return null
+  const st = o.status || 'nuevo'
+  return (
+    <div className="order-game">
+      {o.coupon_code && (
+        <p>
+          🎟️ Usó el cupón <b>{o.coupon_code}</b>: -{money(o.discount || 0)}
+        </p>
+      )}
+      {o.game_code && (
+        <p>
+          🎮 Código de juego <b>{prettyCode(o.game_code)}</b> ·{' '}
+          {st === 'nuevo'
+            ? 'se activa al confirmar'
+            : st === 'cancelado'
+              ? 'sin premio (cancelado)'
+              : info?.partida
+                ? `${info.partida.attempts} intento${info.partida.attempts === 1 ? '' : 's'}, récord ${info.partida.best}`
+                : 'aún no ha jugado'}
+          {info?.cupon && ` · ganó ${info.cupon.pct}% (${info.cupon.code}${info.cupon.used_at ? `, usado en #${info.cupon.used_in}` : ''})`}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function OrderRow({ o, onStatus, onDelete }) {
   const { config } = useStore()
   const [open, setOpen] = useState(false)
@@ -235,6 +275,7 @@ function OrderRow({ o, onStatus, onDelete }) {
                 </li>
               ))}
             </ul>
+            <GameInfo o={o} />
             <dl className="order-meta">
               <div>
                 <dt>Entrega</dt>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowLeft,
@@ -23,6 +23,8 @@ import { useEscape, useLockBody, useMediaQuery } from '../lib/hooks'
 import { formatPhone, isValidPhone, money, prettyTime, vibrate } from '../lib/format'
 import { buildOrderMessage, computeTotals, newOrderId, PAYMENT_LABELS, waLink } from '../lib/whatsapp'
 import { logOrder, orderRecord } from '../lib/orders'
+import { discountFor, forgetCoupon, loadCoupon, maxPct } from '../lib/coupon'
+import { couponCheck, couponSpend, newGameCode, prettyCode } from '../lib/game-api'
 import { Backdrop, FoodImage, RollingNumber, WhatsAppIcon } from './ui'
 
 const STEPS = ['Entrega', 'Pago', 'Confirmar']
@@ -114,7 +116,37 @@ export default function Checkout({ status, onClose, onDone }) {
   const [geo, setGeo] = useState(customer.location ? 'ok' : 'idle')
   const [showMsg, setShowMsg] = useState(false)
 
-  const totals = computeTotals(config, cart.subtotal, order.mode)
+  // Cupón ganado en el mini juego: se valida con el servidor y se usa una sola vez
+  const [coupon, setCoupon] = useState(null)
+  const [useCoupon, setUseCoupon] = useState(true)
+  const [couponInput, setCouponInput] = useState('')
+  const [couponMsg, setCouponMsg] = useState('')
+  const [couponBusy, setCouponBusy] = useState(false)
+  useEffect(() => {
+    const saved = loadCoupon()
+    if (!saved) return
+    couponCheck(saved.code)
+      .then((r) => (r.ok ? setCoupon(r) : forgetCoupon()))
+      .catch(() => {})
+  }, [])
+  const applyCoupon = async () => {
+    setCouponBusy(true)
+    setCouponMsg('')
+    try {
+      const r = await couponCheck(couponInput)
+      if (r.ok) {
+        setCoupon(r)
+        setUseCoupon(true)
+        setCouponInput('')
+      } else setCouponMsg(r.reason === 'used' ? 'Ese cupón ya se usó' : r.reason === 'expired' ? 'Ese cupón ya venció' : 'Ese cupón no existe')
+    } catch {
+      setCouponMsg('No pudimos revisar el cupón. Revisa tu conexión.')
+    } finally {
+      setCouponBusy(false)
+    }
+  }
+  const applied = coupon && useCoupon ? coupon : null
+  const totals = computeTotals(config, cart.subtotal, order.mode, applied ? discountFor(cart.subtotal, applied.pct) : 0)
   const slots = useMemo(() => pickupSlots(config), [config])
   const canSend = status.open || config.allowOrdersWhenClosed
 
@@ -164,7 +196,11 @@ export default function Checkout({ status, onClose, onDone }) {
   }
 
   const id = useMemo(() => newOrderId(), [])
-  const message = buildOrderMessage({ id, config, items: cart.items, customer, order, totals })
+  const gameOn = config.game?.enabled !== false && maxPct(config.game?.tiers) > 0
+  const gameCode = useMemo(() => newGameCode(), [])
+  const gamePath = `#/juego?c=${gameCode}`
+  const gameUrl = gameOn ? `${window.location.origin}${window.location.pathname}${gamePath}` : ''
+  const message = buildOrderMessage({ id, config, items: cart.items, customer, order, totals, coupon: applied, gameUrl, gameCode: prettyCode(gameCode) })
 
   const send = () => {
     if (!validate(0)) return setStep([0, -1])
@@ -174,9 +210,13 @@ export default function Checkout({ status, onClose, onDone }) {
     saveCustomer({ ...customer, mode: order.mode, payment: order.payment })
     saveLastOrder({ items: cart.items, date: Date.now(), total: totals.total })
     window.open(url, '_blank', 'noopener')
-    logOrder(orderRecord({ id, items: cart.items, customer, order, totals }))
+    logOrder(orderRecord({ id, items: cart.items, customer, order, totals, gameCode: gameOn ? gameCode : null, coupon: applied }))
+    if (applied) {
+      couponSpend(applied.code, id)
+      forgetCoupon()
+    }
     vibrate([20, 60, 20])
-    onDone({ id, url, total: totals.total, name: customer.name.trim().split(' ')[0] })
+    onDone({ id, url, total: totals.total, name: customer.name.trim().split(' ')[0], gameUrl: gameOn ? gamePath : '', gameCode: gameOn ? prettyCode(gameCode) : '' })
   }
 
   const copy = async (text) => {
@@ -443,6 +483,34 @@ export default function Checkout({ status, onClose, onDone }) {
                       ))}
                     </ul>
                     <div className="ticket-cut" />
+                    {coupon ? (
+                      <div className={`coupon-apply ${useCoupon ? 'is-on' : ''}`}>
+                        <span className="coupon-apply-icon">🎟️</span>
+                        <span>
+                          <strong>{useCoupon ? `Cupón de ${coupon.pct}% aplicado` : `Tienes un cupón de ${coupon.pct}%`}</strong>
+                          <small>{coupon.code} · ganado jugando a Chispa</small>
+                        </span>
+                        <button type="button" className="link-btn" onClick={() => setUseCoupon((v) => !v)}>
+                          {useCoupon ? 'No usar' : 'Usar'}
+                        </button>
+                      </div>
+                    ) : (
+                      gameOn && (
+                        <form
+                          className="coupon-entry"
+                          onSubmit={(e) => {
+                            e.preventDefault()
+                            if (couponInput.trim()) applyCoupon()
+                          }}
+                        >
+                          <input value={couponInput} onChange={(e) => (setCouponInput(e.target.value.toUpperCase()), setCouponMsg(''))} placeholder="¿Tienes un cupón? FOGON-…" autoCapitalize="characters" spellCheck={false} />
+                          <button type="submit" className="btn btn-ghost btn-sm" disabled={couponBusy || !couponInput.trim()}>
+                            {couponBusy ? '…' : 'Aplicar'}
+                          </button>
+                          {couponMsg && <small className="coupon-entry-error">{couponMsg}</small>}
+                        </form>
+                      )
+                    )}
                     <div className="ticket-sum">
                       <div>
                         <span>Subtotal</span>
@@ -452,6 +520,12 @@ export default function Checkout({ status, onClose, onDone }) {
                         <div>
                           <span>Domicilio</span>
                           <span>{totals.deliveryFee === null ? 'Por confirmar' : totals.deliveryFee === 0 ? 'Gratis 🎉' : money(totals.deliveryFee)}</span>
+                        </div>
+                      )}
+                      {totals.discount > 0 && (
+                        <div className="ticket-discount">
+                          <span>🎟️ Cupón {applied.pct}%</span>
+                          <span>-{money(totals.discount)}</span>
                         </div>
                       )}
                       <div className="ticket-total">

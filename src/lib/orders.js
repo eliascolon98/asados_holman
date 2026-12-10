@@ -15,7 +15,7 @@ const readLocal = () => {
 }
 
 /** Arma la fila que se guarda: compacta, sin fotos ni datos de más. */
-export function orderRecord({ id, items, customer, order, totals }) {
+export function orderRecord({ id, items, customer, order, totals, gameCode, coupon }) {
   const delivery = order.mode === 'delivery'
   return {
     code: id,
@@ -36,6 +36,9 @@ export function orderRecord({ id, items, customer, order, totals }) {
     subtotal: totals.subtotal,
     delivery_fee: delivery ? totals.deliveryFee : null,
     total: totals.total,
+    // Mini juego: código para jugar y cupón canjeado (solo si existen, para no romper bases sin juego.sql)
+    ...(gameCode ? { game_code: gameCode } : {}),
+    ...(coupon && totals.discount ? { coupon_code: coupon.code, discount: totals.discount } : {}),
   }
 }
 
@@ -153,11 +156,14 @@ export function subscribeOrders(onNew) {
   }
 
   let channel
+  let client
   let stopped = false
   getSupabase().then((sb) => {
     if (stopped) return
+    client = sb
+    // Nombre único: Supabase reutiliza canales con el mismo nombre y no deja volver a suscribirlos
     channel = sb
-      .channel('pedidos-nuevos')
+      .channel(`pedidos-nuevos-${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pedidos' }, (p) => emit(p.new))
       .subscribe()
   })
@@ -174,6 +180,6 @@ export function subscribeOrders(onNew) {
   return () => {
     stopped = true
     clearInterval(poll)
-    channel?.unsubscribe()
+    if (channel) client.removeChannel(channel)
   }
 }

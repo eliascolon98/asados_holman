@@ -40,6 +40,17 @@ export const DEFAULT_CONFIG = {
   payments: { cash: true, nequi: true, daviplata: true, transfer: false },
   paymentInfo: { nequi: '300 594 8274', daviplata: '300 594 8274', transfer: '' },
   adminPin: '1234',
+  // Mini juego que se envía en el mensaje de WhatsApp: premios por puntaje para el próximo pedido
+  game: {
+    enabled: true,
+    tiers: [
+      { score: 10, pct: 5 },
+      { score: 25, pct: 10 },
+      { score: 50, pct: 15 },
+    ],
+    validDays: 30,
+    attempts: 3, // intentos por premio con cada código de pedido
+  },
 }
 
 export const DEFAULT_CATEGORIES = [

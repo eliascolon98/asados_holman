@@ -71,6 +71,15 @@ export default function Success({ order, onNew }) {
         <a className="btn btn-wa btn-lg btn-block" href={order.url} target="_blank" rel="noopener noreferrer">
           <WhatsAppIcon /> ¿No se abrió? Abrir WhatsApp
         </a>
+        {order.gameUrl && (
+          <a className="game-cta" href={order.gameUrl}>
+            <span>🔥</span>
+            <span>
+              <strong>Juega mientras esperas</strong>
+              <small>{order.gameCode ? `Tu código: ${order.gameCode} · ` : ''}pasa las ollas con Chispa y gana descuento para tu próximo pedido</small>
+            </span>
+          </a>
+        )}
         <button className="btn btn-ghost btn-block" onClick={onNew}>
           <RotateCcw size={18} /> Hacer otro pedido
         </button>

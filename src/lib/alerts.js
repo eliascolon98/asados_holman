@@ -89,3 +89,19 @@ export async function keepAwake(on) {
   }
   return !on || Boolean(lock)
 }
+
+/** Sonido corto para el juego (no suena si el audio aún no está activo). */
+export function tone(freq = 660, dur = 0.12, type = 'sine', vol = 0.25, slideTo) {
+  if (!audioReady()) return
+  const t = ctx.currentTime
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = type
+  osc.frequency.setValueAtTime(freq, t)
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur)
+  gain.gain.setValueAtTime(vol, t)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  osc.connect(gain).connect(ctx.destination)
+  osc.start(t)
+  osc.stop(t + dur + 0.02)
+}

@@ -552,7 +552,81 @@ function BusinessSection() {
           ))}
         </div>
       </Card>
+
+      <GameCard />
     </>
+  )
+}
+
+/* ---------------- Mini juego ---------------- */
+function GameCard() {
+  const { config, updateConfig } = useStore()
+  const game = config.game
+  const setGame = (patch) => updateConfig({ game: { ...game, ...patch } })
+  const setTier = (i, patch) => setGame({ tiers: game.tiers.map((t, j) => (j === i ? { ...t, ...patch } : t)) })
+  return (
+    <Card title="🎮 Mini juego de descuentos" subtitle="El mensaje de WhatsApp lleva un link al juego “Chispa”. Según el puntaje, el cliente gana un cupón para su próximo pedido.">
+      <Toggle label="Incluir el juego en el mensaje" hint="También aparece en la pantalla final del pedido" checked={game.enabled} onChange={(enabled) => setGame({ enabled })} />
+      <AnimatePresence initial={false}>
+        {game.enabled && (
+          <motion.div className="game-admin" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+            <div className="game-tiers-admin">
+              {game.tiers.map((t, i) => (
+                <div key={i} className="game-tier-row">
+                  <label>
+                    <input type="number" min="1" inputMode="numeric" value={t.score} onChange={(e) => setTier(i, { score: Math.max(0, parseInt(e.target.value, 10) || 0) })} />
+                    <span>puntos</span>
+                  </label>
+                  <span className="game-tier-arrow">→</span>
+                  <label>
+                    <input type="number" min="1" max="100" inputMode="numeric" value={t.pct} onChange={(e) => setTier(i, { pct: Math.min(100, Math.max(0, parseInt(e.target.value, 10) || 0)) })} />
+                    <span>% dcto</span>
+                  </label>
+                  <button type="button" className="icon-btn danger" aria-label="Quitar premio" onClick={() => setGame({ tiers: game.tiers.filter((_, j) => j !== i) })}>
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            {game.tiers.length < 5 && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  const last = game.tiers[game.tiers.length - 1] || { score: 0, pct: 0 }
+                  setGame({ tiers: [...game.tiers, { score: last.score + 15, pct: last.pct + 5 }] })
+                }}
+              >
+                <Plus size={16} /> Agregar premio
+              </button>
+            )}
+            <div className="a-grid-2">
+              <AField label="Intentos por código" hint="Cuenta el mejor puntaje">
+                <div className="input-suffix">
+                  <input type="number" min="1" max="10" inputMode="numeric" value={game.attempts ?? 3} onChange={(e) => setGame({ attempts: Math.min(10, Math.max(1, parseInt(e.target.value, 10) || 1)) })} />
+                  <span>intentos</span>
+                </div>
+              </AField>
+              <AField label="El cupón vence en" hint="Días desde que lo gana">
+                <div className="input-suffix">
+                  <input type="number" min="1" inputMode="numeric" value={game.validDays} onChange={(e) => setGame({ validDays: Math.max(1, parseInt(e.target.value, 10) || 1) })} />
+                  <span>días</span>
+                </div>
+              </AField>
+            </div>
+            <ul className="game-rules">
+              <li>Cada pedido trae un <b>código único</b> para jugar (va en el mensaje de WhatsApp).</li>
+              <li>El código se activa cuando <b>confirmas el pedido</b>: los pedidos falsos no ganan nada.</li>
+              <li>El cupón (ej. FOGON-7K2P9Q) se descuenta del subtotal, sin el domicilio, y se usa <b>una sola vez</b>.</li>
+              <li>Sin código se puede practicar, pero sin premio.</li>
+            </ul>
+            <a className="btn btn-ghost btn-sm" href="#/juego" target="_blank" rel="noopener">
+              <ExternalLink size={15} /> Ver el juego
+            </a>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </Card>
   )
 }
 

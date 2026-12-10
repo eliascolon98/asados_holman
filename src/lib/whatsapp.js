@@ -26,7 +26,7 @@ export const PAYMENT_LABELS = {
 }
 
 /** Arma el mensaje de WhatsApp del pedido. */
-export function buildOrderMessage({ id, config, items, customer, order, totals }) {
+export function buildOrderMessage({ id, config, items, customer, order, totals, coupon, gameUrl, gameCode }) {
   const L = []
   const delivery = order.mode === 'delivery'
 
@@ -63,6 +63,7 @@ export function buildOrderMessage({ id, config, items, customer, order, totals }
       }`,
     )
   }
+  if (totals.discount) L.push(`🎟️ Cupón ${coupon?.code || ''} (${coupon?.pct || ''}%): -${money(totals.discount)}`)
   L.push(`*TOTAL: ${money(totals.total)}${totals.deliveryFee === null && delivery ? ' + domicilio' : ''}*`)
   L.push('')
   let pay = `💳 *Pago:* ${PAYMENT_LABELS[order.payment] || order.payment}`
@@ -75,15 +76,22 @@ export function buildOrderMessage({ id, config, items, customer, order, totals }
   if (order.notes?.trim()) L.push(`💬 *Notas:* ${order.notes.trim()}`)
   L.push('')
   L.push('¡Gracias! Quedo atento a la confirmación 🙌')
+  if (gameUrl && gameCode) {
+    L.push('')
+    L.push(`🎮 *Código para jugar a Chispa:* ${gameCode}`)
+    L.push(`_Se activa cuando confirmen el pedido. Gano descuento para mi próxima compra:_`)
+    L.push(gameUrl)
+  }
   return L.join('\n')
 }
 
-export function computeTotals(config, subtotal, mode) {
+export function computeTotals(config, subtotal, mode, discount = 0) {
   let deliveryFee = 0
   if (mode === 'delivery') {
     if (config.deliveryFeeMode === 'confirm') deliveryFee = null
     else if (config.freeDeliveryFrom > 0 && subtotal >= config.freeDeliveryFrom) deliveryFee = 0
     else deliveryFee = Number(config.deliveryFee) || 0
   }
-  return { subtotal, deliveryFee, total: subtotal + (deliveryFee || 0) }
+  const d = Math.min(discount, subtotal)
+  return { subtotal, discount: d, deliveryFee, total: subtotal - d + (deliveryFee || 0) }
 }

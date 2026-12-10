@@ -28,6 +28,17 @@ Cómo funciona: el menú y la configuración viven en una sola fila (`tienda.dat
 
 Pedidos: cuando el cliente toca *Enviar a WhatsApp* se guarda una fila en `pedidos` (los clientes solo pueden agregar; solo los admins ven y borran). Cada pedido tiene estado (Nuevo → Confirmado → En camino / Listo para recoger → Entregado, o Cancelado) y botón para avisarle al cliente por WhatsApp según el estado. Con el panel abierto suena una campanita con cada pedido nuevo (Supabase Realtime, con revisión cada 30 s de respaldo), se repite mientras haya pedidos sin confirmar y la pestaña muestra un contador. La sección *Pedidos* del panel muestra cantidad, ventas estimadas, ticket promedio, gráfica por hora/día, lo más pedido y el detalle de cada pedido. Cuenta los envíos desde la página, no confirma que el mensaje haya llegado.
 
+## Mini juego "Chispa" (en prueba, solo local)
+
+- Cada pedido trae un **código único para jugar** (ej. `K7P2-Q9XM`) en el mensaje de WhatsApp, con el link `#/juego?c=<código>`.
+- El código se activa cuando el admin **confirma** el pedido; los pedidos cancelados o de hace más de 7 días no tienen premio.
+- Cada código da **N intentos** por premio (*Negocio → Mini juego*, 3 por defecto) y cuenta el mejor puntaje.
+- El servidor calcula el premio con los niveles del admin (por defecto 10 → 5 %, 25 → 10 %, 50 → 15 %), recorta puntajes imposibles para el tiempo jugado y crea un cupón `FOGON-XXXXXX` de **un solo uso** que vence en los días configurados.
+- El cupón se aplica solo en el próximo pedido desde ese celular, o se escribe en el resumen. Se descuenta del subtotal.
+- Sin código se puede practicar, sin premio.
+
+**Antes de publicarlo** hay que correr `supabase/juego.sql` en Supabase (SQL Editor → Run). Si se publica sin ese paso, los pedidos nuevos no se podrán registrar en el admin porque la tabla no tiene las columnas del juego.
+
 ## Estructura
 
 - `src/data/defaultData.js`: menú de ejemplo y configuración inicial
@@ -35,6 +46,7 @@ Pedidos: cuando el cliente toca *Enviar a WhatsApp* se guarda una fila en `pedid
 - `src/lib/supabase.js`: lectura del menú, guardado y subida de fotos
 - `src/lib/orders.js`: registro, lectura, estados y avisos en vivo de pedidos
 - `src/lib/alerts.js`: campanita, notificaciones y pantalla encendida
+- `src/lib/game-api.js`, `src/lib/coupon.js` y `src/pages/Game.jsx`: mini juego, códigos y cupones (`supabase/juego.sql`)
 - `supabase/schema.sql`: tablas, permisos y bucket
 - `supabase/pedidos.sql`: tabla de pedidos
 - `src/lib/cart.jsx`: carrito, último pedido y datos del cliente
