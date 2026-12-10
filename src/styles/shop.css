@@ -483,6 +483,13 @@
   padding: 8px 12px;
 }
 
+/* En el celular el plato es más pequeño para que el menú aparezca antes */
+@media (max-width: 859px) {
+  .hero-visual {
+    width: min(78%, 300px);
+  }
+}
+
 @media (min-width: 860px) {
   .hero {
     padding: 56px 0 72px;
@@ -1093,17 +1100,27 @@
 
 .sheet-foot .btn {
   flex: 1;
+  min-width: 0;
   justify-content: space-between;
+  gap: 10px;
   min-height: 54px;
-  padding: 0 22px;
+  padding: 0 20px;
   overflow: hidden;
+}
+.sheet-foot .btn.is-pending {
+  justify-content: center;
 }
 
 .cta-label {
   display: inline-block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cta-price {
+  flex-shrink: 0;
   font-family: var(--font-display);
   font-weight: 800;
 }
@@ -2206,4 +2223,11 @@
   color: var(--red);
   font-weight: 600;
   font-size: 0.82rem;
+}
+.forget-me {
+  font-size: inherit;
+  font-weight: 700;
+}
+.remember-row {
+  margin-top: 18px;
 }

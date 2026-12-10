@@ -26,6 +26,12 @@ export default function ProductSheet({ product, editing, onClose }) {
   const [bodyScope, animateBody] = useAnimate()
   const groupRefs = useRef({})
   const ctaRef = useRef(null)
+  const mediaRef = useRef(null)
+  // En el celular la foto se encoge al bajar para dejar más espacio a las opciones
+  const shrinkMedia = (e) => {
+    if (isDesktop || !mediaRef.current) return
+    mediaRef.current.style.height = `${Math.max(96, 230 - e.currentTarget.scrollTop)}px`
+  }
   const drag = useDragControls()
 
   useLockBody(true)
@@ -115,7 +121,7 @@ export default function ProductSheet({ product, editing, onClose }) {
           if (info.offset.y > 120 || info.velocity.y > 600) onClose()
         }}
       >
-        <div className="sheet-media" onPointerDown={(e) => !isDesktop && drag.start(e)}>
+        <div className="sheet-media" ref={mediaRef} onPointerDown={(e) => !isDesktop && drag.start(e)}>
           <span className="grabber" />
           <FoodImage {...img} emoji={product.emoji} alt={product.name} />
           <button className="icon-btn sheet-close" onClick={onClose} aria-label="Cerrar">
@@ -123,7 +129,7 @@ export default function ProductSheet({ product, editing, onClose }) {
           </button>
         </div>
 
-        <div className="sheet-body" ref={bodyScope}>
+        <div className="sheet-body" ref={bodyScope} onScroll={shrinkMedia}>
           <div className="sheet-head">
             {product.badges?.length > 0 && (
               <div className="product-badges static">
@@ -252,7 +258,8 @@ export default function ProductSheet({ product, editing, onClose }) {
                 {!canOrder ? 'No disponible hoy' : missing.length ? `Elige ${missing[0].name.toLowerCase()}` : editing ? 'Guardar cambios' : 'Agregar'}
               </motion.span>
             </AnimatePresence>
-            {canOrder && <RollingNumber value={money(unitPrice * qty)} className="cta-price" />}
+            {/* Mientras falta elegir algo solo se muestra el aviso: el precio ya está arriba y en el móvil no cabe todo */}
+            {canOrder && !missing.length && <RollingNumber value={money(unitPrice * qty)} className="cta-price" />}
           </motion.button>
         </div>
       </motion.div>

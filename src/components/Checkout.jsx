@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { loadCustomer, saveCustomer, saveLastOrder, useCart } from '../lib/cart'
+import { forgetCustomer, loadCustomer, saveCustomer, saveLastOrder, useCart } from '../lib/cart'
 import { useToast } from '../lib/toast'
 import { useEscape, useLockBody, useMediaQuery } from '../lib/hooks'
 import { formatPhone, isValidPhone, money, prettyTime, vibrate } from '../lib/format'
@@ -90,7 +90,9 @@ export default function Checkout({ status, onClose, onDone }) {
   useLockBody(true)
   useEscape(onClose)
 
-  const saved = useMemo(() => loadCustomer(), [])
+  const [saved, setSaved] = useState(loadCustomer)
+  // Guardar los datos en este celular es opcional; si ya los guardó antes, sigue activo
+  const [remember, setRemember] = useState(() => !!saved)
   const firstMode = config.deliveryEnabled ? 'delivery' : 'pickup'
   const enabledPayments = Object.keys(PAYMENT_LABELS).filter((k) => config.payments?.[k])
 
@@ -114,6 +116,25 @@ export default function Checkout({ status, onClose, onDone }) {
   })
   const [errors, setErrors] = useState({})
   const [geo, setGeo] = useState(customer.location ? 'ok' : 'idle')
+
+  const forgetMe = () => {
+    forgetCustomer()
+    setSaved(null)
+    setRemember(false)
+    setCustomer({ name: '', phone: '', address: '', barrio: '', reference: '', location: '' })
+    setGeo('idle')
+    toast('Borramos tus datos de este celular', { icon: '🧹' })
+  }
+
+  // En el teclado del celular, "Siguiente" pasa al próximo campo
+  const nextField = (e) => {
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.target.type === 'checkbox' || e.target.form) return
+    e.preventDefault()
+    const fields = [...e.currentTarget.querySelectorAll('input:not([type=checkbox])')]
+    const next = fields[fields.indexOf(e.target) + 1]
+    if (next) next.focus()
+    else e.target.blur()
+  }
   const [showMsg, setShowMsg] = useState(false)
 
   // Cupón ganado en el mini juego: se valida con el servidor y se usa una sola vez
@@ -207,7 +228,8 @@ export default function Checkout({ status, onClose, onDone }) {
     if (!validate(1)) return setStep([1, -1])
     if (!canSend) return
     const url = waLink(config.whatsapp, message)
-    saveCustomer({ ...customer, mode: order.mode, payment: order.payment })
+    if (remember) saveCustomer({ ...customer, mode: order.mode, payment: order.payment })
+    else forgetCustomer()
     saveLastOrder({ items: cart.items, date: Date.now(), total: totals.total })
     window.open(url, '_blank', 'noopener')
     logOrder(orderRecord({ id, items: cart.items, customer, order, totals, gameCode: gameOn ? gameCode : null, coupon: applied }))
@@ -268,11 +290,18 @@ export default function Checkout({ status, onClose, onDone }) {
 
         <div className="checkout-body">
           <AnimatePresence mode="wait" custom={dir} initial={false}>
-            <motion.div key={step} custom={dir} variants={slide} initial="enter" animate="center" exit="exit" transition={{ duration: 0.22 }} className="step-panel">
+            <motion.div key={step} custom={dir} variants={slide} initial="enter" animate="center" exit="exit" transition={{ duration: 0.22 }} className="step-panel" onKeyDown={nextField}>
               {step === 0 && (
                 <>
                   <h3 className="step-title">{saved?.name ? `¡Hola de nuevo, ${saved.name.split(' ')[0]}! 👋` : '¿Cómo recibes tu almuerzo?'}</h3>
-                  {saved?.name && <p className="step-sub">Llenamos tus datos de la última vez. Revisa que estén bien.</p>}
+                  {saved?.name && (
+                    <p className="step-sub">
+                      Llenamos tus datos de la última vez.{' '}
+                      <button type="button" className="link-btn forget-me" onClick={forgetMe}>
+                        ¿No eres {saved.name.split(' ')[0]}? Borrar mis datos
+                      </button>
+                    </p>
+                  )}
 
                   {config.deliveryEnabled && config.pickupEnabled && (
                     <div className="mode-toggle">
@@ -294,7 +323,7 @@ export default function Checkout({ status, onClose, onDone }) {
 
                   <div className="form-grid">
                     <Field label="Tu nombre" error={errors.name}>
-                      <input value={customer.name} onChange={setC('name')} placeholder="Ej: Laura Gómez" autoComplete="name" />
+                      <input value={customer.name} onChange={setC('name')} placeholder="Ej: Laura Gómez" autoComplete="name" autoCapitalize="words" enterKeyHint="next" />
                     </Field>
                     <Field label="Tu WhatsApp" error={errors.phone} hint="Por aquí te confirmamos el pedido">
                       <div className="input-prefix">
@@ -303,8 +332,10 @@ export default function Checkout({ status, onClose, onDone }) {
                           value={formatPhone(customer.phone)}
                           onChange={(e) => setC('phone')({ target: { value: e.target.value.replace(/\D/g, '').slice(0, 10) } })}
                           placeholder="300 123 4567"
+                          type="tel"
                           inputMode="numeric"
                           autoComplete="tel-national"
+                          enterKeyHint="next"
                         />
                       </div>
                     </Field>
@@ -314,13 +345,13 @@ export default function Checkout({ status, onClose, onDone }) {
                     {order.mode === 'delivery' ? (
                       <motion.div key="del" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="form-grid">
                         <Field label="Dirección" error={errors.address}>
-                          <input value={customer.address} onChange={setC('address')} placeholder="Ej: Calle 45 # 12-30, apto 302" autoComplete="street-address" />
+                          <input value={customer.address} onChange={setC('address')} placeholder="Ej: Calle 45 # 12-30, apto 302" autoComplete="street-address" enterKeyHint="next" />
                         </Field>
                         <Field label="Barrio" optional>
-                          <input value={customer.barrio} onChange={setC('barrio')} placeholder="Ej: Chapinero" />
+                          <input value={customer.barrio} onChange={setC('barrio')} placeholder="Ej: Chapinero" autoComplete="address-level3" enterKeyHint="next" />
                         </Field>
                         <Field label="Punto de referencia" optional>
-                          <input value={customer.reference} onChange={setC('reference')} placeholder="Ej: frente a la droguería, portón negro" />
+                          <input value={customer.reference} onChange={setC('reference')} placeholder="Ej: frente a la droguería, portón negro" enterKeyHint="done" />
                         </Field>
                         <div className="field">
                           <span className="field-label">
@@ -352,6 +383,14 @@ export default function Checkout({ status, onClose, onDone }) {
                       </motion.div>
                     )}
                   </AnimatePresence>
+
+                  <label className="switch-row remember-row">
+                    <span>
+                      <strong>Recordar mis datos en este celular</strong>
+                      <small>Así no los escribes la próxima vez. Solo quedan guardados aquí y los puedes borrar cuando quieras.</small>
+                    </span>
+                    <input type="checkbox" className="switch" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                  </label>
                 </>
               )}
 

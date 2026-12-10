@@ -27,6 +27,7 @@ const write = (k, v) => {
 
 export const loadCustomer = () => read(CUSTOMER_KEY, null)
 export const saveCustomer = (c) => write(CUSTOMER_KEY, c)
+export const forgetCustomer = () => localStorage.removeItem(CUSTOMER_KEY)
 export const loadLastOrder = () => read(LAST_KEY, null)
 export const saveLastOrder = (o) => write(LAST_KEY, o)
 
