@@ -1,0 +1,831 @@
+import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion, useAnimate } from 'motion/react'
+import { Link } from 'react-router'
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarClock,
+  Check,
+  Copy,
+  Database,
+  Delete,
+  ExternalLink,
+  Lock,
+  LogOut,
+  Palette,
+  Pencil,
+  Plus,
+  Search,
+  Store,
+  Tags,
+  Trash2,
+  UtensilsCrossed,
+} from 'lucide-react'
+import { isDrinkCategory, useStore } from '../../lib/store'
+import { useToast } from '../../lib/toast'
+import { availableToday, DAYS, getStoreStatus, money, slug, uid } from '../../lib/format'
+import { waLink } from '../../lib/whatsapp'
+import { BADGES } from '../../data/defaultData'
+import { FoodImage, WhatsAppIcon } from '../../components/ui'
+import { StatusPill } from '../../components/Header'
+import ProductEditor, { blankProduct } from './ProductEditor'
+import '../../styles/admin.css'
+import { AField, Card, Confirm, ImageInput, MoneyInput, Segmented, Toggle } from './kit'
+
+const SESSION_KEY = 'almuerzos:admin'
+
+const NAV = [
+  { id: 'menu', label: 'Menú', icon: UtensilsCrossed },
+  { id: 'categories', label: 'Categorías', icon: Tags },
+  { id: 'business', label: 'Negocio', icon: Store },
+  { id: 'schedule', label: 'Horario', icon: CalendarClock },
+  { id: 'brand', label: 'Marca', icon: Palette },
+  { id: 'data', label: 'Datos', icon: Database },
+]
+
+/* ---------------- Login con PIN ---------------- */
+function PinGate({ onOk }) {
+  const { config } = useStore()
+  const [pin, setPin] = useState('')
+  const [scope, animate] = useAnimate()
+
+  const press = (d) => {
+    if (pin.length >= 4) return
+    const next = pin + d
+    setPin(next)
+    if (next.length === 4) {
+      setTimeout(() => {
+        if (next === String(config.adminPin)) onOk()
+        else {
+          animate(scope.current, { x: [0, -14, 14, -8, 8, 0] }, { duration: 0.4 })
+          setTimeout(() => setPin(''), 400)
+        }
+      }, 150)
+    }
+  }
+
+  useEffect(() => {
+    const on = (e) => {
+      if (/^\d$/.test(e.key)) press(e.key)
+      if (e.key === 'Backspace') setPin((p) => p.slice(0, -1))
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  })
+
+  return (
+    <div className="pin-page">
+      <motion.div className="pin-card" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
+        <span className="pin-logo">{config.logoEmoji}</span>
+        <h1>{config.name}</h1>
+        <p>
+          <Lock size={14} /> Ingresa tu PIN de administrador
+        </p>
+        <div className="pin-dots" ref={scope}>
+          {[0, 1, 2, 3].map((i) => (
+            <motion.span key={i} className={i < pin.length ? 'is-on' : ''} animate={i < pin.length ? { scale: [1, 1.3, 1] } : { scale: 1 }} />
+          ))}
+        </div>
+        <div className="pin-pad">
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k, i) =>
+            k === '' ? (
+              <span key={i} />
+            ) : (
+              <motion.button key={k} whileTap={{ scale: 0.88 }} onClick={() => (k === 'del' ? setPin((p) => p.slice(0, -1)) : press(k))} aria-label={k === 'del' ? 'Borrar' : k}>
+                {k === 'del' ? <Delete size={22} /> : k}
+              </motion.button>
+            ),
+          )}
+        </div>
+        <small className="pin-hint">PIN inicial: 1234 (cámbialo en “Datos”)</small>
+        <Link to="/" className="link-btn">
+          ← Volver a la tienda
+        </Link>
+      </motion.div>
+    </div>
+  )
+}
+
+/* ---------------- Menú (platos) ---------------- */
+function MenuSection({ onEdit, confirm }) {
+  const { products, categories, config, dispatch, updateConfig, imageFor } = useStore()
+  const { toast } = useToast()
+  const [q, setQ] = useState('')
+  const [cat, setCat] = useState('all')
+  const status = getStoreStatus(config)
+
+  const list = products.filter(
+    (p) => (cat === 'all' || p.categoryId === cat) && (p.name + p.description).toLowerCase().includes(q.toLowerCase()),
+  )
+  const soldOut = products.filter((p) => !p.available).length
+  const today = products.filter((p) => availableToday(p)).length
+
+  return (
+    <>
+      <div className="stats">
+        <div className="stat">
+          <small>Estado ahora</small>
+          <StatusPill status={status} compact />
+          <Segmented
+            id="quick-mode"
+            value={config.storeMode}
+            onChange={(storeMode) => updateConfig({ storeMode })}
+            options={[
+              { value: 'auto', label: 'Auto' },
+              { value: 'open', label: 'Abrir' },
+              { value: 'closed', label: 'Cerrar' },
+            ]}
+          />
+        </div>
+        <div className="stat">
+          <small>Disponibles hoy</small>
+          <strong>{today}</strong>
+          <span>de {products.length} platos</span>
+        </div>
+        <div className="stat">
+          <small>Agotados</small>
+          <strong className={soldOut ? 'warn' : ''}>{soldOut}</strong>
+          <span>{soldOut ? 'Actívalos cuando haya' : 'Todo disponible 👌'}</span>
+        </div>
+      </div>
+
+      <Card
+        title="Platos"
+        subtitle="Toca el interruptor para marcar agotado al instante"
+        actions={
+          <button className="btn btn-primary" onClick={() => onEdit(blankProduct(cat === 'all' ? categories[0]?.id : cat))}>
+            <Plus size={18} /> Nuevo plato
+          </button>
+        }
+      >
+        <div className="a-filters">
+          <div className="input-prefix a-search">
+            <span>
+              <Search size={16} />
+            </span>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar plato" />
+          </div>
+          <div className="chips a-cat-chips">
+            <button className={`chip ${cat === 'all' ? 'is-on' : ''}`} onClick={() => setCat('all')}>
+              Todos
+            </button>
+            {categories.map((c) => (
+              <button key={c.id} className={`chip ${cat === c.id ? 'is-on' : ''}`} onClick={() => setCat(c.id)}>
+                {c.emoji} {c.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <motion.ul layout className="a-list">
+          <AnimatePresence initial={false}>
+            {list.map((p) => {
+              const c = categories.find((x) => x.id === p.categoryId)
+              return (
+                <motion.li key={p.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -30 }} className={`a-row ${!p.available ? 'is-off' : ''}`}>
+                  <button className="a-row-main" onClick={() => onEdit(p)}>
+                    <span className="a-thumb">
+                      <FoodImage {...imageFor(p)} emoji={p.emoji} alt="" />
+                    </span>
+                    <span className="a-row-info">
+                      <strong>{p.name}</strong>
+                      <small>
+                        {c ? `${c.emoji} ${c.name}` : 'Sin categoría'} · {money(p.price)}
+                        {p.optionGroups?.length ? ` · ${p.optionGroups.length} ${p.optionGroups.length === 1 ? 'grupo' : 'grupos'} de opciones` : ''}
+                        {p.days?.length ? ' · días específicos' : ''}
+                      </small>
+                      {p.badges?.length > 0 && (
+                        <span className="a-row-badges">
+                          {p.badges.map((b) => (
+                            <em key={b}>
+                              {BADGES[b]?.emoji} {BADGES[b]?.label}
+                            </em>
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                  <div className="a-row-actions">
+                    {cat !== 'all' && (
+                      <span className="a-move">
+                        <button className="icon-btn sm" onClick={() => dispatch({ type: 'moveProduct', id: p.id, dir: -1 })} aria-label="Subir">
+                          <ArrowUp size={14} />
+                        </button>
+                        <button className="icon-btn sm" onClick={() => dispatch({ type: 'moveProduct', id: p.id, dir: 1 })} aria-label="Bajar">
+                          <ArrowDown size={14} />
+                        </button>
+                      </span>
+                    )}
+                    <label className="avail" title={p.available ? 'Disponible' : 'Agotado'}>
+                      <input
+                        type="checkbox"
+                        className="switch"
+                        checked={p.available}
+                        onChange={(e) => {
+                          dispatch({ type: 'patchProduct', id: p.id, patch: { available: e.target.checked } })
+                          toast(e.target.checked ? `${p.name} disponible` : `${p.name} agotado`, { icon: e.target.checked ? '🟢' : '⛔' })
+                        }}
+                      />
+                      <small>{p.available ? 'Disponible' : 'Agotado'}</small>
+                    </label>
+                    <button className="icon-btn sm hide-xs" onClick={() => onEdit(p)} aria-label="Editar">
+                      <Pencil size={15} />
+                    </button>
+                    <button
+                      className="icon-btn sm hide-xs"
+                      aria-label="Duplicar"
+                      onClick={() => {
+                        dispatch({ type: 'upsertProduct', product: { ...JSON.parse(JSON.stringify(p)), id: slug(p.name) + '-' + uid(), name: p.name + ' (copia)' } })
+                        toast('Plato duplicado', { icon: '📄' })
+                      }}
+                    >
+                      <Copy size={15} />
+                    </button>
+                    <button
+                      className="icon-btn sm danger hide-xs"
+                      aria-label="Eliminar"
+                      onClick={() =>
+                        confirm({
+                          title: `¿Eliminar “${p.name}”?`,
+                          message: 'Desaparecerá del menú. Esta acción no se puede deshacer.',
+                          yes: 'Eliminar',
+                          danger: true,
+                          emoji: '🗑️',
+                          onYes: () => dispatch({ type: 'deleteProduct', id: p.id }),
+                        })
+                      }
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </motion.li>
+              )
+            })}
+          </AnimatePresence>
+        </motion.ul>
+        {!list.length && <p className="a-empty">No hay platos con ese filtro.</p>}
+      </Card>
+    </>
+  )
+}
+
+/* ---------------- Categorías ---------------- */
+function CategoriesSection({ confirm }) {
+  const { categories, products, dispatch } = useStore()
+  const { toast } = useToast()
+  const [name, setName] = useState('')
+  const [emoji, setEmoji] = useState('🍽️')
+
+  const add = (e) => {
+    e.preventDefault()
+    if (!name.trim()) return
+    let id = slug(name)
+    if (categories.some((c) => c.id === id)) id += '-' + uid()
+    dispatch({ type: 'upsertCategory', category: { id, name: name.trim(), emoji: emoji || '🍽️' } })
+    toast(`Categoría “${name.trim()}” creada`, { icon: '✅' })
+    setName('')
+  }
+
+  return (
+    <Card title="Categorías" subtitle="Así se agrupa tu menú. El orden aquí es el orden en la tienda. Toca “Comida / Bebidas” para elegir qué foto por defecto usa.">
+      <motion.ul layout className="a-list">
+        <AnimatePresence initial={false}>
+          {categories.map((c, i) => {
+            const count = products.filter((p) => p.categoryId === c.id).length
+            return (
+              <motion.li key={c.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, x: -30 }} className="a-row cat-row">
+                <input className="cat-emoji-input" value={c.emoji} maxLength={4} onChange={(e) => dispatch({ type: 'upsertCategory', category: { ...c, emoji: e.target.value } })} aria-label="Emoji" />
+                <input className="cat-name-input" value={c.name} onChange={(e) => dispatch({ type: 'upsertCategory', category: { ...c, name: e.target.value } })} aria-label="Nombre" />
+                <button
+                  type="button"
+                  className={`chip cat-kind ${isDrinkCategory(c) ? 'is-on' : ''}`}
+                  title="Las categorías de bebidas usan la foto por defecto de bebidas"
+                  onClick={() => dispatch({ type: 'upsertCategory', category: { ...c, type: isDrinkCategory(c) ? 'food' : 'drink' } })}
+                >
+                  {isDrinkCategory(c) ? '🥤 Bebidas' : '🍽️ Comida'}
+                </button>
+                <small className="cat-count">{count} platos</small>
+                <div className="a-row-actions">
+                  <button className="icon-btn sm" disabled={i === 0} onClick={() => dispatch({ type: 'moveCategory', id: c.id, dir: -1 })} aria-label="Subir">
+                    <ArrowUp size={14} />
+                  </button>
+                  <button className="icon-btn sm" disabled={i === categories.length - 1} onClick={() => dispatch({ type: 'moveCategory', id: c.id, dir: 1 })} aria-label="Bajar">
+                    <ArrowDown size={14} />
+                  </button>
+                  <button
+                    className="icon-btn sm danger"
+                    aria-label="Eliminar"
+                    onClick={() =>
+                      confirm({
+                        title: `¿Eliminar “${c.name}”?`,
+                        message: count ? `También se eliminarán sus ${count} platos.` : 'La categoría está vacía.',
+                        yes: 'Eliminar',
+                        danger: true,
+                        emoji: '🗑️',
+                        onYes: () => dispatch({ type: 'deleteCategory', id: c.id }),
+                      })
+                    }
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </motion.li>
+            )
+          })}
+        </AnimatePresence>
+      </motion.ul>
+      <form className="cat-add" onSubmit={add}>
+        <input className="cat-emoji-input" value={emoji} maxLength={4} onChange={(e) => setEmoji(e.target.value)} aria-label="Emoji" />
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nueva categoría (ej: Comida rápida)" />
+        <button className="btn btn-primary" type="submit" disabled={!name.trim()}>
+          <Plus size={18} /> Agregar
+        </button>
+      </form>
+    </Card>
+  )
+}
+
+/* ---------------- Negocio ---------------- */
+function BusinessSection() {
+  const { config, updateConfig } = useStore()
+  const set = (k) => (e) => updateConfig({ [k]: e.target.value })
+  const setPay = (k, v) => updateConfig({ payments: { ...config.payments, [k]: v } })
+  const setPayInfo = (k, v) => updateConfig({ paymentInfo: { ...config.paymentInfo, [k]: v } })
+
+  return (
+    <>
+      <Card title="Información" subtitle="Lo que ven tus clientes arriba de la página">
+        <div className="a-grid-2">
+          <AField label="Nombre del negocio">
+            <input value={config.name} onChange={set('name')} />
+          </AField>
+          <AField label="Dirección del local">
+            <input value={config.address} onChange={set('address')} />
+          </AField>
+        </div>
+        <AField label="Frase corta">
+          <input value={config.tagline} onChange={set('tagline')} maxLength={80} />
+        </AField>
+        <AField label="WhatsApp que recibe los pedidos" hint="Con o sin +57. Aquí llega el mensaje con cada pedido.">
+          <div className="wa-field">
+            <div className="input-prefix">
+              <span>
+                <WhatsAppIcon size={16} />
+              </span>
+              <input value={config.whatsapp} onChange={set('whatsapp')} inputMode="tel" />
+            </div>
+            <a className="btn btn-ghost" href={waLink(config.whatsapp, '¡Prueba desde el panel! ✅')} target="_blank" rel="noopener noreferrer">
+              Probar <ExternalLink size={15} />
+            </a>
+          </div>
+        </AField>
+      </Card>
+
+      <Card title="Entregas" subtitle="Domicilio, recogida y pedido mínimo">
+        <div className="a-stack">
+          <Toggle label="Domicilios" hint="Llevamos el pedido a la dirección del cliente" checked={config.deliveryEnabled} onChange={(v) => updateConfig({ deliveryEnabled: v })} />
+          <Toggle label="Recoger en el local" hint="El cliente pasa por su pedido" checked={config.pickupEnabled} onChange={(v) => updateConfig({ pickupEnabled: v })} />
+        </div>
+        <AnimatePresence initial={false}>
+          {config.deliveryEnabled && (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} style={{ overflow: 'hidden' }}>
+              <div className="field" style={{ marginTop: 16 }}>
+                <span className="field-label">Valor del domicilio</span>
+                <Segmented
+                  id="fee"
+                  value={config.deliveryFeeMode}
+                  onChange={(deliveryFeeMode) => updateConfig({ deliveryFeeMode })}
+                  options={[
+                    { value: 'fixed', label: 'Valor fijo' },
+                    { value: 'confirm', label: 'Lo confirmo por WhatsApp' },
+                  ]}
+                />
+              </div>
+              {config.deliveryFeeMode === 'fixed' && (
+                <div className="a-grid-2">
+                  <AField label="Costo del domicilio">
+                    <MoneyInput value={config.deliveryFee} onChange={(deliveryFee) => updateConfig({ deliveryFee })} />
+                  </AField>
+                  <AField label="Domicilio gratis desde" hint="Déjalo vacío para desactivar">
+                    <MoneyInput value={config.freeDeliveryFrom} onChange={(freeDeliveryFrom) => updateConfig({ freeDeliveryFrom })} />
+                  </AField>
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <div className="a-grid-2">
+          <AField label="Pedido mínimo" hint="Vacío = sin mínimo">
+            <MoneyInput value={config.minOrder} onChange={(minOrder) => updateConfig({ minOrder })} />
+          </AField>
+          <AField label="Tiempo de entrega">
+            <input value={config.deliveryTime} onChange={set('deliveryTime')} placeholder="30–45 min" />
+          </AField>
+        </div>
+      </Card>
+
+      <Card title="Medios de pago" subtitle="Lo que el cliente puede elegir al pedir">
+        <div className="a-stack">
+          {[
+            ['cash', 'Efectivo', 'Le preguntamos con cuánto paga para llevar el cambio'],
+            ['nequi', 'Nequi', null],
+            ['daviplata', 'Daviplata', null],
+            ['transfer', 'Transferencia bancaria', null],
+          ].map(([k, label, hint]) => (
+            <div key={k} className="pay-admin">
+              <Toggle label={label} hint={hint} checked={config.payments[k]} onChange={(v) => setPay(k, v)} />
+              <AnimatePresence initial={false}>
+                {config.payments[k] && k !== 'cash' && (
+                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} style={{ overflow: 'hidden' }}>
+                    <input
+                      className="pay-admin-input"
+                      value={config.paymentInfo[k] || ''}
+                      onChange={(e) => setPayInfo(k, e.target.value)}
+                      placeholder={k === 'transfer' ? 'Ej: Bancolombia ahorros 123-456789-00 a nombre de…' : 'Número de la cuenta'}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </>
+  )
+}
+
+/* ---------------- Horario ---------------- */
+function ScheduleSection() {
+  const { config, updateConfig } = useStore()
+  const status = getStoreStatus(config)
+  const setDay = (d, patch) => updateConfig({ schedule: { ...config.schedule, [d]: { ...config.schedule[d], ...patch } } })
+  const copyMonday = () => {
+    const m = config.schedule[1]
+    const s = { ...config.schedule }
+    for (const d of [2, 3, 4, 5]) s[d] = { ...m }
+    updateConfig({ schedule: s })
+  }
+
+  return (
+    <>
+      <Card title="¿Estamos recibiendo pedidos?" subtitle="En automático abrimos y cerramos según el horario de abajo">
+        <div className="mode-row">
+          <Segmented
+            id="mode"
+            value={config.storeMode}
+            onChange={(storeMode) => updateConfig({ storeMode })}
+            options={[
+              { value: 'auto', label: '⏱️ Automático' },
+              { value: 'open', label: '🟢 Abierto' },
+              { value: 'closed', label: '🔴 Cerrado' },
+            ]}
+          />
+          <StatusPill status={status} />
+        </div>
+      </Card>
+
+      <Card title="Horario semanal" actions={<button className="btn btn-ghost btn-sm" onClick={copyMonday}>Copiar lunes a semana</button>}>
+        <ul className="schedule">
+          {[1, 2, 3, 4, 5, 6, 0].map((d) => {
+            const s = config.schedule[d]
+            return (
+              <li key={d} className={`${s.open ? '' : 'is-off'} ${new Date().getDay() === d ? 'is-today' : ''}`}>
+                <label className="day-toggle">
+                  <input type="checkbox" className="switch" checked={s.open} onChange={(e) => setDay(d, { open: e.target.checked })} />
+                  <span>{DAYS[d]}</span>
+                </label>
+                {s.open ? (
+                  <div className="day-times">
+                    <input type="time" value={s.from} onChange={(e) => setDay(d, { from: e.target.value })} aria-label={`Abre ${DAYS[d]}`} />
+                    <span>a</span>
+                    <input type="time" value={s.to} onChange={(e) => setDay(d, { to: e.target.value })} aria-label={`Cierra ${DAYS[d]}`} />
+                  </div>
+                ) : (
+                  <span className="day-closed">Cerrado</span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </Card>
+
+      <Card title="Cuando estamos cerrados">
+        <Toggle label="Permitir pedidos programados" hint="El cliente puede enviar su pedido igual y tú lo confirmas al abrir" checked={config.allowOrdersWhenClosed} onChange={(v) => updateConfig({ allowOrdersWhenClosed: v })} />
+        <AField label="Mensaje para tus clientes">
+          <input value={config.closedMessage} onChange={(e) => updateConfig({ closedMessage: e.target.value })} />
+        </AField>
+      </Card>
+    </>
+  )
+}
+
+/* ---------------- Marca ---------------- */
+const SWATCHES = ['#E4572E', '#D62839', '#F2994A', '#2F9E44', '#0F766E', '#2563EB', '#7C3AED', '#1E1B18']
+const LOGOS = ['🍲', '🍛', '🥘', '🍗', '🥩', '🍱', '🌮', '🥗', '👩‍🍳', '🔥']
+
+function BrandSection() {
+  const { config, updateConfig } = useStore()
+  const { toast } = useToast()
+  return (
+    <>
+      <Card title="Color de tu marca" subtitle="Botones, resaltados y detalles de toda la tienda">
+        <div className="swatches">
+          {SWATCHES.map((c) => (
+            <motion.button key={c} whileTap={{ scale: 0.85 }} className={`swatch ${config.brandColor.toLowerCase() === c.toLowerCase() ? 'is-on' : ''}`} style={{ background: c }} onClick={() => updateConfig({ brandColor: c })} aria-label={c}>
+              {config.brandColor.toLowerCase() === c.toLowerCase() && <Check size={18} color="#fff" strokeWidth={3} />}
+            </motion.button>
+          ))}
+          <label className="swatch custom" title="Color personalizado">
+            <input type="color" value={config.brandColor} onChange={(e) => updateConfig({ brandColor: e.target.value })} />
+            <span>+</span>
+          </label>
+        </div>
+        <div className="brand-preview">
+          <span className="brand-logo">{config.logoEmoji}</span>
+          <div>
+            <strong>
+              ¿Qué <span style={{ color: 'var(--brand)' }}>almorzamos</span> hoy?
+            </strong>
+            <small>Así se ve tu color en la tienda</small>
+          </div>
+          <span className="btn btn-primary btn-sm">Agregar</span>
+        </div>
+      </Card>
+
+      <Card title="Logo" subtitle="Un emoji que represente tu cocina">
+        <div className="chips">
+          {LOGOS.map((l) => (
+            <button key={l} className={`chip logo-chip ${config.logoEmoji === l ? 'is-on' : ''}`} onClick={() => updateConfig({ logoEmoji: l })}>
+              {l}
+            </button>
+          ))}
+          <input className="cat-emoji-input" value={config.logoEmoji} maxLength={4} onChange={(e) => updateConfig({ logoEmoji: e.target.value })} aria-label="Emoji personalizado" />
+        </div>
+      </Card>
+
+      <Card title="Foto principal" subtitle="El plato que gira en la portada. Mejor una foto cenital (desde arriba).">
+        <div className="hero-admin">
+          <div className="hero-admin-preview">
+            <FoodImage src={config.heroImage} emoji={config.logoEmoji} alt="" />
+          </div>
+          <ImageInput value={config.heroImage} onChange={(heroImage) => updateConfig({ heroImage })} onError={() => toast('No pudimos leer esa imagen', { tone: 'error' })} />
+        </div>
+      </Card>
+
+      <Card title="Fotos por defecto" subtitle="Se muestran cuando un plato o una bebida no tiene foto propia">
+        <div className="defaults-grid">
+          {[
+            ['defaultFoodImage', 'Platos sin foto', '🍽️'],
+            ['defaultDrinkImage', 'Bebidas sin foto', '🥤'],
+          ].map(([key, label, emoji]) => (
+            <div key={key} className="default-img">
+              <div className="default-img-preview">
+                <FoodImage src={config[key]} emoji={emoji} alt="" />
+                <span>{label}</span>
+              </div>
+              <ImageInput value={config[key]} onChange={(v) => updateConfig({ [key]: v })} onError={() => toast('No pudimos leer esa imagen', { tone: 'error' })} />
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card title="Anuncio superior" subtitle="Promos del día, avisos… Déjalo vacío para ocultarlo.">
+        <input value={config.announcement} onChange={(e) => updateConfig({ announcement: e.target.value })} placeholder="🔥 Hoy 2x1 en limonadas" maxLength={120} />
+      </Card>
+    </>
+  )
+}
+
+/* ---------------- Datos ---------------- */
+function DataSection({ confirm }) {
+  const store = useStore()
+  const { toast } = useToast()
+  const [pin, setPin] = useState('')
+
+  const exportData = () => {
+    const blob = new Blob([JSON.stringify({ config: store.config, categories: store.categories, products: store.products }, null, 2)], { type: 'application/json' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `menu-${slug(store.config.name)}-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    URL.revokeObjectURL(a.href)
+    toast('Copia descargada', { icon: '💾' })
+  }
+
+  const importData = (file) => {
+    const r = new FileReader()
+    r.onload = () => {
+      try {
+        const data = JSON.parse(r.result)
+        if (!data.config || !Array.isArray(data.products)) throw new Error()
+        confirm({
+          title: '¿Reemplazar el menú actual?',
+          message: `Se cargarán ${data.products.length} platos y ${data.categories?.length || 0} categorías del archivo.`,
+          yes: 'Reemplazar',
+          emoji: '📥',
+          onYes: () => {
+            store.importData(data)
+            toast('Menú importado', { icon: '✅' })
+          },
+        })
+      } catch {
+        toast('Ese archivo no es una copia válida', { tone: 'error' })
+      }
+    }
+    r.readAsText(file)
+  }
+
+  return (
+    <>
+      <div className="a-notice">
+        <strong>💡 Dónde se guardan tus cambios</strong>
+        <p>
+          Por ahora todo se guarda en <b>este navegador</b>. Para que los cambios lleguen a todos tus clientes desde cualquier dispositivo, el siguiente paso es conectar un servidor. Mientras tanto, usa la copia de seguridad para mover tu menú entre equipos.
+        </p>
+      </div>
+
+      <Card title="Copia de seguridad">
+        <div className="a-actions">
+          <button className="btn btn-ghost" onClick={exportData}>
+            ⬇️ Descargar copia
+          </button>
+          <label className="btn btn-ghost">
+            ⬆️ Cargar copia
+            <input type="file" accept="application/json" hidden onChange={(e) => (e.target.files?.[0] && importData(e.target.files[0]), (e.target.value = ''))} />
+          </label>
+        </div>
+      </Card>
+
+      <Card title="PIN de administrador" subtitle="4 dígitos para entrar a este panel">
+        <form
+          className="pin-change"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!/^\d{4}$/.test(pin)) return toast('El PIN debe tener 4 números', { tone: 'error' })
+            store.updateConfig({ adminPin: pin })
+            setPin('')
+            toast('PIN actualizado', { icon: '🔐' })
+          }}
+        >
+          <input inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} placeholder="Nuevo PIN" />
+          <button className="btn btn-primary" type="submit">
+            Cambiar
+          </button>
+        </form>
+      </Card>
+
+      <Card title="Zona de cuidado">
+        <button
+          className="btn btn-ghost danger-text"
+          onClick={() =>
+            confirm({
+              title: '¿Restaurar el menú de ejemplo?',
+              message: 'Perderás todos tus platos, categorías y ajustes. Descarga una copia antes si la necesitas.',
+              yes: 'Restaurar',
+              danger: true,
+              onYes: () => {
+                store.reset()
+                toast('Menú de ejemplo restaurado', { icon: '♻️' })
+              },
+            })
+          }
+        >
+          ♻️ Restaurar menú de ejemplo
+        </button>
+      </Card>
+    </>
+  )
+}
+
+/* ---------------- Layout ---------------- */
+function SavedBadge() {
+  const { savedAt, saveError } = useStore()
+  return (
+    <AnimatePresence mode="wait">
+      {saveError ? (
+        <motion.span key="err" className="saved is-error" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          ⚠️ Sin espacio: usa fotos por link
+        </motion.span>
+      ) : savedAt ? (
+        <motion.span key={savedAt} className="saved" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
+          <Check size={14} strokeWidth={3} /> Guardado
+        </motion.span>
+      ) : null}
+    </AnimatePresence>
+  )
+}
+
+export default function Admin() {
+  const { config, dispatch } = useStore()
+  const { toast } = useToast()
+  const [authed, setAuthed] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1')
+  const [tab, setTab] = useState(() => sessionStorage.getItem(SESSION_KEY + ':tab') || 'menu')
+  const [editing, setEditing] = useState(null)
+  const [confirmState, setConfirmState] = useState(null)
+
+  useEffect(() => {
+    sessionStorage.setItem(SESSION_KEY + ':tab', tab)
+    window.scrollTo({ top: 0 })
+  }, [tab])
+
+  const current = useMemo(() => NAV.find((n) => n.id === tab) || NAV[0], [tab])
+
+  if (!authed)
+    return (
+      <PinGate
+        onOk={() => {
+          sessionStorage.setItem(SESSION_KEY, '1')
+          setAuthed(true)
+        }}
+      />
+    )
+
+  const deleteFromEditor = (p) =>
+    setConfirmState({
+      title: `¿Eliminar “${p.name}”?`,
+      message: 'Desaparecerá del menú. Esta acción no se puede deshacer.',
+      yes: 'Eliminar',
+      danger: true,
+      emoji: '🗑️',
+      onYes: () => {
+        dispatch({ type: 'deleteProduct', id: p.id })
+        setEditing(null)
+        toast('Plato eliminado', { icon: '🗑️' })
+      },
+    })
+
+  return (
+    <div className="admin">
+      <aside className="a-side">
+        <div className="a-brand">
+          <span className="brand-logo">{config.logoEmoji}</span>
+          <div>
+            <strong>{config.name}</strong>
+            <small>Panel de administración</small>
+          </div>
+        </div>
+        <nav className="a-nav">
+          {NAV.map((n) => (
+            <button key={n.id} className={tab === n.id ? 'is-on' : ''} onClick={() => setTab(n.id)}>
+              {tab === n.id && <motion.span layoutId="a-nav-bg" className="a-nav-bg" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
+              <n.icon size={20} />
+              <span>{n.label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="a-side-foot">
+          <a className="btn btn-ghost btn-block" href="#/" target="_blank" rel="noopener">
+            <ExternalLink size={16} /> Ver tienda
+          </a>
+          <button
+            className="link-btn"
+            onClick={() => {
+              sessionStorage.removeItem(SESSION_KEY)
+              setAuthed(false)
+            }}
+          >
+            <LogOut size={16} /> Salir
+          </button>
+        </div>
+      </aside>
+
+      <div className="a-main">
+        <header className="a-top">
+          <div>
+            <h1>{current.label}</h1>
+          </div>
+          <div className="a-top-actions">
+            <SavedBadge />
+            <a className="btn btn-ghost btn-sm a-view" href="#/" target="_blank" rel="noopener">
+              <ExternalLink size={15} /> <span>Ver tienda</span>
+            </a>
+          </div>
+        </header>
+
+        <AnimatePresence mode="wait">
+          <motion.div key={tab} className="a-content" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
+            {tab === 'menu' && <MenuSection onEdit={setEditing} confirm={setConfirmState} />}
+            {tab === 'categories' && <CategoriesSection confirm={setConfirmState} />}
+            {tab === 'business' && <BusinessSection />}
+            {tab === 'schedule' && <ScheduleSection />}
+            {tab === 'brand' && <BrandSection />}
+            {tab === 'data' && <DataSection confirm={setConfirmState} />}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      <nav className="a-bottom-nav">
+        {NAV.map((n) => (
+          <button key={n.id} className={tab === n.id ? 'is-on' : ''} onClick={() => setTab(n.id)}>
+            <n.icon size={20} />
+            <span>{n.label}</span>
+            {tab === n.id && <motion.span layoutId="a-bottom-dot" className="a-bottom-dot" />}
+          </button>
+        ))}
+      </nav>
+
+      <AnimatePresence>{editing && <ProductEditor key={editing.id || 'new'} initial={editing} onClose={() => setEditing(null)} onDelete={deleteFromEditor} />}</AnimatePresence>
+      <Confirm state={confirmState} onClose={() => setConfirmState(null)} />
+    </div>
+  )
+}

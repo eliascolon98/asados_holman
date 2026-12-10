@@ -1,0 +1,40 @@
+import { lazy, StrictMode, Suspense } from 'react'
+import { createRoot } from 'react-dom/client'
+import { HashRouter, Route, Routes } from 'react-router'
+import { StoreProvider } from './lib/store'
+import { CartProvider } from './lib/cart'
+import { ToastProvider } from './lib/toast'
+import Shop from './pages/Shop'
+
+const Admin = lazy(() => import('./pages/admin/Admin'))
+import './styles/base.css'
+import './styles/shop.css'
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <StoreProvider>
+      <ToastProvider>
+        <HashRouter>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <CartProvider>
+                  <Shop />
+                </CartProvider>
+              }
+            />
+            <Route
+              path="/admin/*"
+              element={
+                <Suspense fallback={<div className="pin-page" />}>
+                  <Admin />
+                </Suspense>
+              }
+            />
+          </Routes>
+        </HashRouter>
+      </ToastProvider>
+    </StoreProvider>
+  </StrictMode>,
+)
