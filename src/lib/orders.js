@@ -42,7 +42,7 @@ export function orderRecord({ id, items, customer, order, totals }) {
 /** Guarda el pedido sin hacer esperar al cliente (si falla, el pedido igual sale por WhatsApp). */
 export function logOrder(record) {
   if (!CLOUD) {
-    const list = [{ ...record, id: Date.now(), created_at: new Date().toISOString() }, ...readLocal()].slice(0, LOCAL_MAX)
+    const list = [{ ...record, id: Date.now(), status: 'nuevo', created_at: new Date().toISOString() }, ...readLocal()].slice(0, LOCAL_MAX)
     try {
       localStorage.setItem(LOCAL_KEY, JSON.stringify(list))
     } catch {
@@ -77,4 +77,103 @@ export async function deleteOrder(id) {
   const sb = await getSupabase()
   const { error } = await sb.from('pedidos').delete().eq('id', id)
   if (error) throw error
+}
+
+/* ---------------- Estados ---------------- */
+
+export const STATUS_ORDER = ['nuevo', 'confirmado', 'listo', 'entregado', 'cancelado']
+
+/** Nombre del estado; "listo" depende de si es domicilio o recoger. */
+export function statusLabel(status = 'nuevo', mode) {
+  if (status === 'listo') return mode === 'delivery' ? 'En camino' : 'Listo para recoger'
+  return { nuevo: 'Nuevo', confirmado: 'Confirmado', entregado: 'Entregado', cancelado: 'Cancelado' }[status] || status
+}
+
+/** Siguiente paso y el texto del botón para darlo. */
+export function nextStep(status = 'nuevo', mode) {
+  if (status === 'nuevo') return { to: 'confirmado', label: 'Confirmar pedido' }
+  if (status === 'confirmado') return { to: 'listo', label: mode === 'delivery' ? 'Enviar (en camino)' : 'Marcar listo' }
+  if (status === 'listo') return { to: 'entregado', label: 'Marcar entregado' }
+  return null
+}
+
+export const isActive = (o) => o.status !== 'cancelado'
+
+export async function setOrderStatus(id, status) {
+  const status_at = new Date().toISOString()
+  if (!CLOUD) {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(readLocal().map((o) => (o.id === id ? { ...o, status, status_at } : o))))
+    return status_at
+  }
+  const sb = await getSupabase()
+  const { error } = await sb.from('pedidos').update({ status, status_at }).eq('id', id)
+  if (error) throw error
+  return status_at
+}
+
+/** Pedidos nuevos sin atender (últimas 48 h). */
+export async function countPending() {
+  const since = new Date(Date.now() - 2 * 86400000)
+  if (!CLOUD) return readLocal().filter((o) => (o.status || 'nuevo') === 'nuevo' && new Date(o.created_at) >= since).length
+  const sb = await getSupabase()
+  const { count, error } = await sb
+    .from('pedidos')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'nuevo')
+    .gte('created_at', since.toISOString())
+  if (error) throw error
+  return count || 0
+}
+
+/**
+ * Avisa de cada pedido nuevo. Usa tiempo real de Supabase y, por si la
+ * conexión se cae, revisa también cada 30 s. Devuelve la función para dejar de escuchar.
+ */
+export function subscribeOrders(onNew) {
+  const seen = new Set()
+  let since = new Date().toISOString()
+  const emit = (o) => {
+    if (!o || seen.has(o.id)) return
+    seen.add(o.id)
+    if (Date.parse(o.created_at) > Date.parse(since)) since = o.created_at
+    onNew(o)
+  }
+
+  if (!CLOUD) {
+    // Modo local: la tienda abierta en otra pestaña de este navegador
+    const onStorage = (e) => {
+      if (e.key !== LOCAL_KEY) return
+      readLocal()
+        .filter((o) => Date.parse(o.created_at) > Date.parse(since))
+        .reverse()
+        .forEach(emit)
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }
+
+  let channel
+  let stopped = false
+  getSupabase().then((sb) => {
+    if (stopped) return
+    channel = sb
+      .channel('pedidos-nuevos')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pedidos' }, (p) => emit(p.new))
+      .subscribe()
+  })
+  const poll = setInterval(async () => {
+    try {
+      const sb = await getSupabase()
+      const { data } = await sb.from('pedidos').select('*').gt('created_at', since).order('created_at').limit(50)
+      data?.forEach(emit)
+    } catch {
+      /* se reintenta en la próxima vuelta */
+    }
+  }, 30000)
+
+  return () => {
+    stopped = true
+    clearInterval(poll)
+    channel?.unsubscribe()
+  }
 }

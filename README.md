@@ -26,14 +26,15 @@ Sin `.env.local` la app corre en **modo local**: todo se guarda en el navegador 
 
 Cómo funciona: el menú y la configuración viven en una sola fila (`tienda.data`, JSON). La tienda la lee con un `fetch` liviano y guarda una copia en el navegador para cargar rápido. El panel carga `@supabase/supabase-js` solo cuando se abre, guarda cada cambio (con una pausa de 0,7 s para agruparlos) y sube las fotos al bucket `fotos`. Solo las cuentas en la tabla `admins` pueden escribir.
 
-Pedidos: cuando el cliente toca *Enviar a WhatsApp* se guarda una fila en `pedidos` (los clientes solo pueden agregar; solo los admins ven y borran). La sección *Pedidos* del panel muestra cantidad, ventas estimadas, ticket promedio, gráfica por hora/día, lo más pedido y el detalle de cada pedido. Cuenta los envíos desde la página, no confirma que el mensaje haya llegado.
+Pedidos: cuando el cliente toca *Enviar a WhatsApp* se guarda una fila en `pedidos` (los clientes solo pueden agregar; solo los admins ven y borran). Cada pedido tiene estado (Nuevo → Confirmado → En camino / Listo para recoger → Entregado, o Cancelado) y botón para avisarle al cliente por WhatsApp según el estado. Con el panel abierto suena una campanita con cada pedido nuevo (Supabase Realtime, con revisión cada 30 s de respaldo), se repite mientras haya pedidos sin confirmar y la pestaña muestra un contador. La sección *Pedidos* del panel muestra cantidad, ventas estimadas, ticket promedio, gráfica por hora/día, lo más pedido y el detalle de cada pedido. Cuenta los envíos desde la página, no confirma que el mensaje haya llegado.
 
 ## Estructura
 
 - `src/data/defaultData.js`: menú de ejemplo y configuración inicial
 - `src/lib/store.jsx`: datos de la tienda (Supabase o `localStorage`)
 - `src/lib/supabase.js`: lectura del menú, guardado y subida de fotos
-- `src/lib/orders.js`: registro y lectura de pedidos
+- `src/lib/orders.js`: registro, lectura, estados y avisos en vivo de pedidos
+- `src/lib/alerts.js`: campanita, notificaciones y pantalla encendida
 - `supabase/schema.sql`: tablas, permisos y bucket
 - `supabase/pedidos.sql`: tabla de pedidos
 - `src/lib/cart.jsx`: carrito, último pedido y datos del cliente

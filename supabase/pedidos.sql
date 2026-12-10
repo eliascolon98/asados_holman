@@ -40,3 +40,26 @@ create policy "pedidos: admins ven" on public.pedidos
 drop policy if exists "pedidos: admins borran" on public.pedidos;
 create policy "pedidos: admins borran" on public.pedidos
   for delete to authenticated using (public.is_admin());
+
+-- Estado del pedido (lo cambia el admin; el cliente siempre crea "nuevo")
+alter table public.pedidos add column if not exists status text not null default 'nuevo';
+alter table public.pedidos add column if not exists status_at timestamptz;
+do $$
+begin
+  alter table public.pedidos add constraint pedidos_status_check
+    check (status in ('nuevo', 'confirmado', 'listo', 'entregado', 'cancelado'));
+exception when duplicate_object then null;
+end $$;
+
+grant update (status, status_at) on public.pedidos to authenticated;
+
+drop policy if exists "pedidos: admins actualizan" on public.pedidos;
+create policy "pedidos: admins actualizan" on public.pedidos
+  for update to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- Avisos en tiempo real al panel (solo los reciben los admins, por los permisos de arriba)
+do $$
+begin
+  alter publication supabase_realtime add table public.pedidos;
+exception when duplicate_object then null;
+end $$;

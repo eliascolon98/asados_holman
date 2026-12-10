@@ -33,6 +33,7 @@ import { FoodImage, WhatsAppIcon } from '../../components/ui'
 import { StatusPill } from '../../components/Header'
 import ProductEditor, { blankProduct } from './ProductEditor'
 import OrdersSection from './Orders'
+import { useOrderAlerts } from './useOrderAlerts'
 import '../../styles/admin.css'
 import { AField, Card, Confirm, ImageInput, MoneyInput, Segmented, Toggle } from './kit'
 
@@ -834,6 +835,7 @@ export default function Admin() {
   const cloudAuth = useCloudAuth()
   const [pinOk, setPinOk] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1')
   const authed = CLOUD ? cloudAuth.status === 'in' : pinOk
+  const alerts = useOrderAlerts(authed)
   const [tab, setTab] = useState(() => sessionStorage.getItem(SESSION_KEY + ':tab') || 'orders')
   const [editing, setEditing] = useState(null)
   const [confirmState, setConfirmState] = useState(null)
@@ -898,6 +900,7 @@ export default function Admin() {
               {tab === n.id && <motion.span layoutId="a-nav-bg" className="a-nav-bg" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
               <n.icon size={20} />
               <span>{n.label}</span>
+              {n.id === 'orders' && alerts.pending > 0 && <span className="nav-badge">{alerts.pending}</span>}
             </button>
           ))}
         </nav>
@@ -927,9 +930,22 @@ export default function Admin() {
           </div>
         </header>
 
+        <AnimatePresence>
+          {alerts.prefs.sound && !alerts.audioOk && (
+            <motion.button key="unlock" className="a-banner" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
+              🔈 Toca aquí para activar el sonido de pedidos nuevos
+            </motion.button>
+          )}
+          {alerts.pending > 0 && tab !== 'orders' && (
+            <motion.button key="pending" className="a-banner is-new" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} onClick={() => setTab('orders')}>
+              🔔 {alerts.pending === 1 ? 'Tienes 1 pedido nuevo' : `Tienes ${alerts.pending} pedidos nuevos`} sin atender · Ver pedidos
+            </motion.button>
+          )}
+        </AnimatePresence>
+
         <AnimatePresence mode="wait">
           <motion.div key={tab} className="a-content" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
-            {tab === 'orders' && <OrdersSection confirm={setConfirmState} />}
+            {tab === 'orders' && <OrdersSection confirm={setConfirmState} alerts={alerts} />}
             {tab === 'menu' && <MenuSection onEdit={setEditing} confirm={setConfirmState} />}
             {tab === 'categories' && <CategoriesSection confirm={setConfirmState} />}
             {tab === 'business' && <BusinessSection />}
@@ -945,6 +961,7 @@ export default function Admin() {
           <button key={n.id} className={tab === n.id ? 'is-on' : ''} onClick={() => setTab(n.id)}>
             <n.icon size={20} />
             <span>{n.label}</span>
+            {n.id === 'orders' && alerts.pending > 0 && <span className="nav-badge">{alerts.pending}</span>}
             {tab === n.id && <motion.span layoutId="a-bottom-dot" className="a-bottom-dot" />}
           </button>
         ))}

@@ -1,13 +1,15 @@
 // Sección "Pedidos": cuántos pedidos se enviaron a WhatsApp desde la tienda.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Bike, ChevronDown, MessageCircle, RefreshCw, Store, Trash2, TrendingDown, TrendingUp } from 'lucide-react'
-import { deleteOrder, fetchOrders } from '../../lib/orders'
+import { Ban, Bell, Bike, Check, ChevronDown, MessageCircle, RefreshCw, RotateCcw, Store, Trash2, TrendingDown, TrendingUp } from 'lucide-react'
+import { deleteOrder, fetchOrders, isActive, nextStep, setOrderStatus, statusLabel } from '../../lib/orders'
+import { askNotify, chime, notifySupported, wakeSupported } from '../../lib/alerts'
 import { CLOUD } from '../../lib/supabase'
+import { useStore } from '../../lib/store'
 import { DAYS_SHORT, formatPhone, money } from '../../lib/format'
 import { PAYMENT_LABELS, waLink } from '../../lib/whatsapp'
 import { useToast } from '../../lib/toast'
-import { Card, Segmented } from './kit'
+import { Card, Segmented, Toggle } from './kit'
 
 const DAY = 86400000
 const startOfDay = (d = new Date()) => {
@@ -24,6 +26,33 @@ const RANGES = {
   month: { label: '30 días', days: 30, vs: 'los 30 días anteriores' },
 }
 
+// Filtros de la lista por estado
+const FILTERS = [
+  { id: 'all', label: 'Todos', test: () => true },
+  { id: 'nuevo', label: 'Por atender', test: (o) => (o.status || 'nuevo') === 'nuevo' },
+  { id: 'curso', label: 'En curso', test: (o) => o.status === 'confirmado' || o.status === 'listo' },
+  { id: 'entregado', label: 'Entregados', test: (o) => o.status === 'entregado' },
+  { id: 'cancelado', label: 'Cancelados', test: (o) => o.status === 'cancelado' },
+]
+
+// Mensaje para avisarle al cliente según el estado
+function customerMessage(o, config) {
+  const first = o.customer_name?.split(' ')[0] || ''
+  const delivery = o.mode === 'delivery'
+  switch (o.status) {
+    case 'confirmado':
+      return `Hola ${first} 👋 ¡Confirmamos tu pedido #${o.code}! Total: ${money(o.total)}${delivery && o.delivery_fee === null ? ' + domicilio' : ''}. ${delivery ? `Llega en aprox. ${config.deliveryTime}.` : 'Te avisamos cuando esté listo para recoger.'} Gracias por pedir en ${config.name} 🔥`
+    case 'listo':
+      return delivery ? `🛵 ${first}, tu pedido #${o.code} ya va en camino. ¡Buen provecho!` : `✅ ${first}, tu pedido #${o.code} está listo para recoger en ${config.address}.`
+    case 'entregado':
+      return `¡Gracias por tu pedido, ${first}! Esperamos que lo hayas disfrutado 😋 ${config.name}`
+    case 'cancelado':
+      return `Hola ${first}, lo sentimos 🙏 no pudimos atender tu pedido #${o.code}.`
+    default:
+      return `Hola ${first} 👋, te escribimos de ${config.name} por tu pedido #${o.code}.`
+  }
+}
+
 const timeFmt = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit' })
 const dateFmt = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' })
 const when = (iso) => {
@@ -31,7 +60,8 @@ const when = (iso) => {
   return d >= startOfDay() ? timeFmt.format(d) : `${dateFmt.format(d)} · ${timeFmt.format(d)}`
 }
 
-function summarize(list) {
+function summarize(all) {
+  const list = all.filter(isActive) // los cancelados no cuentan como venta
   const count = list.length
   const sales = list.reduce((s, o) => s + (o.total || 0), 0)
   const delivery = list.filter((o) => o.mode === 'delivery').length
@@ -133,11 +163,36 @@ function TopDishes({ list }) {
   )
 }
 
-function OrderRow({ o, onDelete }) {
-  const [open, setOpen] = useState(false)
-  const first = o.customer_name?.split(' ')[0] || ''
+const STEPS = ['nuevo', 'confirmado', 'listo', 'entregado']
+
+function StatusPill({ o }) {
+  const st = o.status || 'nuevo'
+  return <span className={`st st-${st}`}>{statusLabel(st, o.mode)}</span>
+}
+
+function Progress({ o }) {
+  const st = o.status || 'nuevo'
+  const at = STEPS.indexOf(st)
+  if (st === 'cancelado') return <p className="order-cancelled">Pedido cancelado{o.status_at ? ` · ${when(o.status_at)}` : ''}</p>
   return (
-    <li className={`order-row ${open ? 'is-expanded' : ''}`}>
+    <ol className="order-steps">
+      {STEPS.map((s, i) => (
+        <li key={s} className={i < at ? 'is-done' : i === at ? 'is-now' : ''}>
+          <span>{i < at ? <Check size={12} strokeWidth={3} /> : i + 1}</span>
+          <small>{statusLabel(s, o.mode)}</small>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function OrderRow({ o, onStatus, onDelete }) {
+  const { config } = useStore()
+  const [open, setOpen] = useState(false)
+  const st = o.status || 'nuevo'
+  const next = nextStep(st, o.mode)
+  return (
+    <li className={`order-row ${open ? 'is-expanded' : ''} ${st === 'nuevo' ? 'is-new' : ''} ${st === 'cancelado' ? 'is-cancelled' : ''}`}>
       <button className="order-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className={`order-mode ${o.mode}`} title={o.mode === 'delivery' ? 'Domicilio' : 'Recoge en el local'}>
           {o.mode === 'delivery' ? <Bike size={16} /> : <Store size={16} />}
@@ -148,12 +203,26 @@ function OrderRow({ o, onDelete }) {
             #{o.code} · {when(o.created_at)} · {o.item_count} ítem{o.item_count === 1 ? '' : 's'}
           </small>
         </span>
-        <span className="order-total">{money(o.total)}</span>
+        <span className="order-side">
+          <span className="order-total">{money(o.total)}</span>
+          <StatusPill o={o} />
+        </span>
         <ChevronDown size={18} className="order-chev" />
       </button>
+
+      {/* Atajo: confirmar sin abrir el pedido */}
+      {!open && st === 'nuevo' && (
+        <div className="order-quick">
+          <button className="btn btn-primary btn-sm" onClick={() => onStatus(o, 'confirmado')}>
+            <Check size={15} /> Confirmar
+          </button>
+        </div>
+      )}
+
       <AnimatePresence initial={false}>
         {open && (
           <motion.div className="order-body" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
+            <Progress o={o} />
             <ul className="order-items">
               {o.items.map((it, i) => (
                 <li key={i}>
@@ -188,14 +257,33 @@ function OrderRow({ o, onDelete }) {
                 </div>
               )}
             </dl>
+
             <div className="order-actions">
+              {next && (
+                <button className="btn btn-primary btn-sm" onClick={() => onStatus(o, next.to)}>
+                  <Check size={15} /> {next.label}
+                </button>
+              )}
               {o.customer_phone && (
-                <a className="btn btn-wa btn-sm" href={waLink(o.customer_phone, `Hola ${first} 👋, te escribimos de tu pedido #${o.code}.`)} target="_blank" rel="noopener">
-                  <MessageCircle size={16} /> Escribir al cliente
+                <a className="btn btn-wa btn-sm" href={waLink(o.customer_phone, customerMessage(o, config))} target="_blank" rel="noopener" title="Abre el chat con un mensaje según el estado">
+                  <MessageCircle size={16} /> Avisar al cliente
                 </a>
               )}
+            </div>
+            <div className="order-actions order-actions-minor">
+              {st === 'cancelado' ? (
+                <button className="link-btn" onClick={() => onStatus(o, 'nuevo')}>
+                  <RotateCcw size={15} /> Restaurar pedido
+                </button>
+              ) : (
+                st !== 'entregado' && (
+                  <button className="link-btn danger" onClick={() => onStatus(o, 'cancelado')}>
+                    <Ban size={15} /> Cancelar pedido
+                  </button>
+                )
+              )}
               <button className="link-btn danger" onClick={() => onDelete(o)}>
-                <Trash2 size={15} /> Borrar (pedido de prueba)
+                <Trash2 size={15} /> Borrar (prueba)
               </button>
             </div>
           </motion.div>
@@ -205,8 +293,38 @@ function OrderRow({ o, onDelete }) {
   )
 }
 
-export default function OrdersSection({ confirm }) {
+function AlertsCard({ alerts }) {
   const { toast } = useToast()
+  const { prefs, setPrefs, audioOk } = alerts
+  return (
+    <Card title="🔔 Avisos de pedidos nuevos" subtitle="Funcionan mientras el panel esté abierto, en cualquier pestaña">
+      <div className="alerts-grid">
+        <Toggle label="Sonido" hint={audioOk ? 'Suena una campanita con cada pedido' : 'Toca cualquier parte de la página para activarlo'} checked={prefs.sound} onChange={(sound) => setPrefs({ sound })} />
+        <Toggle label="Repetir hasta atender" hint="Vuelve a sonar cada 30 s si hay pedidos nuevos sin confirmar" checked={prefs.repeat} onChange={(repeat) => setPrefs({ repeat })} />
+        {notifySupported() && (
+          <Toggle
+            label="Notificación del navegador"
+            hint="Aparece aunque estés en otra pestaña o ventana"
+            checked={prefs.notify}
+            onChange={async (on) => {
+              if (on && !(await askNotify())) return toast('El navegador bloqueó las notificaciones. Actívalas en los permisos del sitio.', { tone: 'error', duration: 5000 })
+              setPrefs({ notify: on })
+            }}
+          />
+        )}
+        {wakeSupported() && <Toggle label="Pantalla siempre encendida" hint="Ideal para dejar una tablet o celular en la cocina" checked={prefs.awake} onChange={(awake) => setPrefs({ awake })} />}
+      </div>
+      <button className="btn btn-ghost btn-sm" onClick={() => (chime() ? toast('¿Lo escuchaste? 🔔', { icon: '🔊' }) : toast('Toca otra vez para activar el sonido', { icon: '🔈' }))}>
+        <Bell size={16} /> Probar sonido
+      </button>
+    </Card>
+  )
+}
+
+export default function OrdersSection({ confirm, alerts }) {
+  const { toast } = useToast()
+  const { config } = useStore()
+  const [filter, setFilter] = useState('all')
   const [range, setRange] = useState('today')
   const [orders, setOrders] = useState(null)
   const [error, setError] = useState(null)
@@ -232,6 +350,44 @@ export default function OrdersSection({ confirm }) {
     return () => clearInterval(t)
   }, [load])
 
+  // Llegó un pedido nuevo: recargar la lista
+  useEffect(() => {
+    if (alerts?.tick) load()
+  }, [alerts?.tick, load])
+
+  const changeStatus = async (o, status) => {
+    const run = async () => {
+      const prev = o.status
+      setOrders((list) => list.map((x) => (x.id === o.id ? { ...x, status } : x)))
+      try {
+        const status_at = await setOrderStatus(o.id, status)
+        setOrders((list) => list.map((x) => (x.id === o.id ? { ...x, status, status_at } : x)))
+        alerts?.refreshPending()
+        const updated = { ...o, status }
+        toast(`#${o.code}: ${statusLabel(status, o.mode)}`, {
+          icon: status === 'cancelado' ? '🚫' : '✅',
+          duration: 5000,
+          action:
+            o.customer_phone && status !== 'nuevo'
+              ? { label: 'Avisar', onClick: () => window.open(waLink(o.customer_phone, customerMessage(updated, config)), '_blank', 'noopener') }
+              : undefined,
+        })
+      } catch {
+        setOrders((list) => list.map((x) => (x.id === o.id ? { ...x, status: prev } : x)))
+        toast('No se pudo cambiar el estado. ¿Ya corriste el SQL nuevo de pedidos?', { tone: 'error', duration: 5000 })
+      }
+    }
+    if (status !== 'cancelado') return run()
+    confirm({
+      title: `¿Cancelar el pedido #${o.code}?`,
+      message: 'Dejará de contar en las ventas. Luego puedes avisarle al cliente por WhatsApp.',
+      yes: 'Cancelar pedido',
+      danger: true,
+      emoji: '🚫',
+      onYes: run,
+    })
+  }
+
   const { current, previous } = useMemo(() => {
     const days = RANGES[range].days
     const start = daysAgo(days - 1)
@@ -246,6 +402,9 @@ export default function OrdersSection({ confirm }) {
     }
   }, [orders, range])
 
+  const counts = Object.fromEntries(FILTERS.map((f) => [f.id, current.filter(f.test).length]))
+  const visible = current.filter(FILTERS.find((f) => f.id === filter).test)
+  const active = current.filter(isActive)
   const now = summarize(current)
   const before = summarize(previous)
   const vs = RANGES[range].vs
@@ -318,33 +477,46 @@ export default function OrdersSection({ confirm }) {
         </div>
       </div>
 
-      <Card title={range === 'today' ? 'Pedidos por hora' : 'Pedidos por día'}>{orders ? <Chart list={current} range={range} /> : <div className="chart-skel" />}</Card>
+      <Card title={range === 'today' ? 'Pedidos por hora' : 'Pedidos por día'}>{orders ? <Chart list={active} range={range} /> : <div className="chart-skel" />}</Card>
 
       <div className="orders-grid">
         <Card title="Lo más pedido">
-          <TopDishes list={current} />
+          <TopDishes list={active} />
         </Card>
 
-        <Card title="Últimos pedidos" subtitle={`${now.count} en ${range === 'today' ? 'el día' : `los últimos ${RANGES[range].days} días`}`}>
-          {orders && !current.length ? (
-            <p className="a-empty">Todavía no hay pedidos {range === 'today' ? 'hoy' : 'en este período'}. Aparecerán aquí apenas un cliente toque “Enviar a WhatsApp”.</p>
+        <Card title="Pedidos" subtitle={`${current.length} en ${range === 'today' ? 'el día' : `los últimos ${RANGES[range].days} días`}`}>
+          <div className="chips order-filters">
+            {FILTERS.map((f) => (
+              <button key={f.id} className={`chip ${filter === f.id ? 'is-on' : ''} ${f.id === 'nuevo' && counts.nuevo ? 'has-new' : ''}`} onClick={() => (setFilter(f.id), setShown(20))}>
+                {f.label} <b>{counts[f.id]}</b>
+              </button>
+            ))}
+          </div>
+          {orders && !visible.length ? (
+            <p className="a-empty">
+              {current.length
+                ? 'No hay pedidos con este estado.'
+                : `Todavía no hay pedidos ${range === 'today' ? 'hoy' : 'en este período'}. Aparecerán aquí apenas un cliente toque “Enviar a WhatsApp”.`}
+            </p>
           ) : (
             <ul className="order-list">
-              {current.slice(0, shown).map((o) => (
-                <OrderRow key={o.id} o={o} onDelete={remove} />
+              {visible.slice(0, shown).map((o) => (
+                <OrderRow key={o.id} o={o} onStatus={changeStatus} onDelete={remove} />
               ))}
             </ul>
           )}
-          {current.length > shown && (
+          {visible.length > shown && (
             <button className="btn btn-ghost btn-block" onClick={() => setShown((n) => n + 30)}>
-              Ver más ({current.length - shown})
+              Ver más ({visible.length - shown})
             </button>
           )}
         </Card>
       </div>
 
+      {alerts && <AlertsCard alerts={alerts} />}
+
       <p className="orders-foot">
-        Se cuenta un pedido cada vez que un cliente toca “Enviar a WhatsApp”. Si luego no envió el mensaje, igual aparece: confirma siempre en el chat.
+        Se registra un pedido cada vez que un cliente toca “Enviar a WhatsApp”. Si no llegó el mensaje al chat, cancélalo o bórralo para que no cuente en las ventas.
         {!CLOUD && ' En modo local solo se ven los pedidos hechos desde este navegador.'}
       </p>
     </>
