@@ -9,8 +9,10 @@ import {
   Copy,
   Database,
   Delete,
+  ChevronRight,
   ExternalLink,
   Loader2,
+  LayoutGrid,
   Lock,
   LogOut,
   Megaphone,
@@ -44,17 +46,20 @@ const SESSION_KEY = 'almuerzos:admin'
 const NAV = [
   { id: 'orders', label: 'Pedidos', icon: ReceiptText },
   { id: 'menu', label: 'Menú', icon: UtensilsCrossed },
-  { id: 'categories', label: 'Categorías', icon: Tags },
-  { id: 'business', label: 'Negocio', icon: Store },
-  { id: 'schedule', label: 'Horario', icon: CalendarClock },
-  { id: 'brand', label: 'Marca', icon: Palette },
+  { id: 'categories', label: 'Categorías', icon: Tags, hint: 'Nombres y orden del menú' },
+  { id: 'business', label: 'Negocio', icon: Store, hint: 'Domicilio, pagos y WhatsApp' },
+  { id: 'schedule', label: 'Horario', icon: CalendarClock, hint: 'Días y horas de atención' },
+  { id: 'brand', label: 'Marca', icon: Palette, hint: 'Color, logo y fotos' },
   { id: 'campaign', label: 'Campaña', icon: Megaphone },
   // Copia de seguridad y PIN: solo en modo local. Con Supabase todo vive en la nube
   // y el botón de restaurar el menú de ejemplo borraría el menú real.
-  ...(CLOUD ? [] : [{ id: 'data', label: 'Datos', icon: Database }]),
+  ...(CLOUD ? [] : [{ id: 'data', label: 'Datos', icon: Database, hint: 'Copia de seguridad y PIN' }]),
 ]
 
 /* ---------------- Login con PIN ---------------- */
+// En el celular, la barra de abajo lleva solo lo del día a día; el resto va en "Más"
+const MAIN_TABS = ['orders', 'menu', 'campaign']
+
 function PinGate({ onOk }) {
   const { config } = useStore()
   const [pin, setPin] = useState('')
@@ -920,6 +925,7 @@ export default function Admin() {
   })
   const [editing, setEditing] = useState(null)
   const [confirmState, setConfirmState] = useState(null)
+  const [moreOpen, setMoreOpen] = useState(false)
 
   useEffect(() => {
     sessionStorage.setItem(SESSION_KEY + ':tab', tab)
@@ -1010,12 +1016,6 @@ export default function Admin() {
           </div>
           <div className="a-top-actions">
             <SavedBadge />
-            <a className="btn btn-ghost btn-sm a-view" href="/" target="_blank" rel="noopener">
-              <ExternalLink size={15} /> <span>Ver tienda</span>
-            </a>
-            <button className="btn btn-ghost btn-sm a-view a-logout" onClick={askLogout} aria-label="Cerrar sesión">
-              <LogOut size={15} /> <span>Salir</span>
-            </button>
           </div>
         </header>
 
@@ -1047,15 +1047,68 @@ export default function Admin() {
       </div>
 
       <nav className="a-bottom-nav">
-        {NAV.map((n) => (
+        {NAV.filter((n) => MAIN_TABS.includes(n.id)).map((n) => (
           <button key={n.id} className={tab === n.id ? 'is-on' : ''} onClick={() => setTab(n.id)}>
-            <n.icon size={20} />
+            <n.icon size={21} />
             <span>{n.label}</span>
             {n.id === 'orders' && alerts.pending > 0 && <span className="nav-badge">{alerts.pending}</span>}
             {tab === n.id && <motion.span layoutId="a-bottom-dot" className="a-bottom-dot" />}
           </button>
         ))}
+        {(() => {
+          const inMore = !MAIN_TABS.includes(tab)
+          return (
+            <button className={inMore ? 'is-on' : ''} onClick={() => setMoreOpen(true)} aria-haspopup="dialog">
+              <LayoutGrid size={21} />
+              <span>{inMore ? current.label : 'Más'}</span>
+              {inMore && <motion.span layoutId="a-bottom-dot" className="a-bottom-dot" />}
+            </button>
+          )
+        })()}
       </nav>
+
+      <AnimatePresence>
+        {moreOpen && (
+          <div className="overlay a-more-overlay" role="dialog" aria-modal="true" aria-label="Más opciones">
+            <motion.div className="backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMoreOpen(false)} />
+            <motion.div className="sheet a-more" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 400, damping: 38 }}>
+              <span className="a-more-grabber" aria-hidden="true" />
+              <div className="a-more-grid">
+                {NAV.filter((n) => !MAIN_TABS.includes(n.id)).map((n) => (
+                  <button
+                    key={n.id}
+                    className={`a-more-tile ${tab === n.id ? 'is-on' : ''}`}
+                    onClick={() => {
+                      setTab(n.id)
+                      setMoreOpen(false)
+                    }}
+                  >
+                    <span className="a-more-icon">
+                      <n.icon size={22} />
+                    </span>
+                    <strong>{n.label}</strong>
+                    <small>{n.hint}</small>
+                  </button>
+                ))}
+              </div>
+              <div className="a-more-links">
+                <a href="/" target="_blank" rel="noopener" onClick={() => setMoreOpen(false)}>
+                  <ExternalLink size={18} /> Ver tienda <ChevronRight size={16} />
+                </a>
+                <button
+                  className="danger"
+                  onClick={() => {
+                    setMoreOpen(false)
+                    askLogout()
+                  }}
+                >
+                  <LogOut size={18} /> Cerrar sesión <ChevronRight size={16} />
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>{editing && <ProductEditor key={editing.id || 'new'} initial={editing} onClose={() => setEditing(null)} onDelete={deleteFromEditor} />}</AnimatePresence>
       <Confirm state={confirmState} onClose={() => setConfirmState(null)} />
