@@ -9,7 +9,23 @@
 
 // deno-lint-ignore no-explicit-any
 const G = globalThis as any
+const VERSION = 'v3'
 const env = (k: string): string => G.Deno?.env.get(k) ?? G.process?.env?.[k] ?? ''
+
+/* ---------------- llaves VAPID ---------------- */
+// Al pegar los Secrets es fácil que se cuele un espacio, un salto de línea, comillas o
+// el nombre ("VAPID_PUBLIC_KEY=..."): se limpian, y si la llave no tiene el tamaño
+// correcto se dice cuál está mal (sin mostrarla).
+function vapidKey(name: 'VAPID_PUBLIC_KEY' | 'VAPID_PRIVATE_KEY'): Uint8Array {
+  const raw = env(name).trim().replace(new RegExp(`^${name}\\s*=\\s*`), '')
+  if (!raw) throw new Error(`${name} no está en Secrets`)
+  const bytes = b64u.dec(raw, `${name} en Secrets`)
+  const want = name === 'VAPID_PUBLIC_KEY' ? 65 : 32
+  if (bytes.length !== want) {
+    throw new Error(`${name} en Secrets no es válida: tiene ${bytes.length} bytes y debe tener ${want}. Vuelve a pegarla desde .vapid.local, sin espacios ni comillas.`)
+  }
+  return bytes
+}
 
 /* ---------------- utilidades ---------------- */
 const te = new TextEncoder()
@@ -20,10 +36,15 @@ export const b64u = {
     for (const b of bytes) s += String.fromCharCode(b)
     return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   },
-  dec(s: string): Uint8Array {
-    const p = s.replace(/-/g, '+').replace(/_/g, '/')
-    const bin = atob(p + '='.repeat((4 - (p.length % 4)) % 4))
-    return Uint8Array.from(bin, (c) => c.charCodeAt(0))
+  dec(s: string, label = 'valor'): Uint8Array {
+    // Tolerante: ignora espacios, saltos de línea, comillas y el relleno "="
+    const p = String(s ?? '').replace(/[^A-Za-z0-9+/_-]/g, '').replace(/-/g, '+').replace(/_/g, '/')
+    try {
+      const bin = atob(p + '='.repeat((4 - (p.length % 4)) % 4))
+      return Uint8Array.from(bin, (c) => c.charCodeAt(0))
+    } catch {
+      throw new Error(`${label}: no es base64 válido (${p.length} caracteres útiles de ${String(s ?? '').length})`)
+    }
   },
 }
 const concat = (...parts: Uint8Array[]): Uint8Array => {
@@ -42,8 +63,8 @@ async function hkdf(salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, length:
 
 /* ---------------- cifrado del mensaje (aes128gcm, RFC 8291) ---------------- */
 export async function encryptPayload(payload: Uint8Array, p256dh: string, authSecret: string): Promise<Uint8Array> {
-  const uaPublic = b64u.dec(p256dh)
-  const auth = b64u.dec(authSecret)
+  const uaPublic = b64u.dec(p256dh, 'p256dh del celular')
+  const auth = b64u.dec(authSecret, 'auth del celular')
   const local = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])
   const asPublic = new Uint8Array(await crypto.subtle.exportKey('raw', local.publicKey))
   const uaKey = await crypto.subtle.importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, [])
@@ -67,11 +88,11 @@ export async function encryptPayload(payload: Uint8Array, p256dh: string, authSe
 
 /* ---------------- firma del servidor (VAPID, RFC 8292) ---------------- */
 export async function vapidHeader(endpoint: string): Promise<string> {
-  const publicKey = env('VAPID_PUBLIC_KEY')
-  const pub = b64u.dec(publicKey)
+  const pub = vapidKey('VAPID_PUBLIC_KEY')
+  const publicKey = b64u.enc(pub)
   const key = await crypto.subtle.importKey(
     'jwk',
-    { kty: 'EC', crv: 'P-256', d: env('VAPID_PRIVATE_KEY'), x: b64u.enc(pub.slice(1, 33)), y: b64u.enc(pub.slice(33, 65)), ext: true },
+    { kty: 'EC', crv: 'P-256', d: b64u.enc(vapidKey('VAPID_PRIVATE_KEY')), x: b64u.enc(pub.slice(1, 33)), y: b64u.enc(pub.slice(33, 65)), ext: true },
     { name: 'ECDSA', namedCurve: 'P-256' },
     false,
     ['sign'],
@@ -82,7 +103,7 @@ export async function vapidHeader(endpoint: string): Promise<string> {
       JSON.stringify({
         aud: new URL(endpoint).origin,
         exp: Math.floor(Date.now() / 1000) + 12 * 3600,
-        sub: env('VAPID_SUBJECT') || 'https://asados-holman.vercel.app',
+        sub: env('VAPID_SUBJECT').trim().replace(/^VAPID_SUBJECT\s*=\s*/, '').replace(/^["']|["']$/g, '') || 'https://asados-holman.vercel.app',
       }),
     ),
   )
@@ -93,7 +114,7 @@ export async function vapidHeader(endpoint: string): Promise<string> {
 type Sub = { endpoint: string; p256dh: string; auth: string }
 type Msg = { title: string; body: string; tag: string; url: string }
 
-export async function sendPush(sub: Sub, msg: Msg): Promise<number> {
+export async function sendPush(sub: Sub, msg: Msg): Promise<{ status: number; reason: string }> {
   const body = await encryptPayload(te.encode(JSON.stringify(msg)), sub.p256dh, sub.auth)
   const res = await fetch(sub.endpoint, {
     method: 'POST',
@@ -106,7 +127,9 @@ export async function sendPush(sub: Sub, msg: Msg): Promise<number> {
     },
     body,
   })
-  return res.status
+  // Si el servicio (Apple, Google, Mozilla) rechaza, su respuesta dice por qué
+  const reason = res.ok ? '' : (await res.text().catch(() => '')).slice(0, 200)
+  return { status: res.status, reason }
 }
 
 /* ---------------- base de datos (con la llave de servicio) ---------------- */
@@ -177,24 +200,30 @@ export async function handler(req: Request): Promise<Response> {
   let sent = 0
   let gone = 0
   let failed = 0
+  const errors: { push: string; status: number; reason: string }[] = []
   await Promise.all(
     subs.flatMap((s) =>
       messages.map(async (m) => {
         try {
-          const status = await sendPush(s, m)
+          const { status, reason } = await sendPush(s, m)
           if (status >= 200 && status < 300) sent++
           else if (status === 404 || status === 410) {
             // El celular canceló la suscripción: borrarla
             gone++
             await db(`push_subs?endpoint=eq.${encodeURIComponent(s.endpoint)}`, { method: 'DELETE' }).catch(() => {})
-          } else failed++
-        } catch {
+          } else {
+            failed++
+            errors.push({ push: new URL(s.endpoint).host, status, reason })
+          }
+        } catch (e) {
           failed++
+          errors.push({ push: new URL(s.endpoint).host, status: 0, reason: String((e as Error)?.message || e).slice(0, 200) })
         }
       }),
     ),
   )
-  return json({ sent, gone, failed, devices: subs.length, orders: messages.length })
+  if (errors.length) console.log(`avisar-pedido ${VERSION}: envíos rechazados`, JSON.stringify(errors))
+  return json({ sent, gone, failed, devices: subs.length, orders: messages.length, ...(errors.length ? { errors } : {}) })
 }
 
 if (G.Deno?.serve) G.Deno.serve(handler)
