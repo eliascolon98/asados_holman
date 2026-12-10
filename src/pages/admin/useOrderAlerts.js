@@ -5,6 +5,7 @@ import { audioReady, chime, keepAwake, notify, onAudioReady } from '../../lib/al
 import { countPending, subscribeOrders } from '../../lib/orders'
 import { money } from '../../lib/format'
 import { useToast } from '../../lib/toast'
+import { pushActive } from '../../lib/push'
 
 const PREFS_KEY = 'almuerzos:alerts'
 const DEFAULTS = { sound: true, repeat: true, notify: false, awake: false }
@@ -50,7 +51,8 @@ export function useOrderAlerts(enabled) {
       const who = o.customer_name || 'Cliente'
       if (prefsRef.current.sound) chime()
       toastRef.current(`Nuevo pedido · ${who} · ${money(o.total)}`, { icon: '🔔', duration: 6000 })
-      if (prefsRef.current.notify) notify(`🔔 Nuevo pedido #${o.code}`, `${who} · ${money(o.total)} · ${o.mode === 'delivery' ? 'Domicilio' : 'Recoge en el local'}`)
+      // Si este celular ya recibe notificaciones push, esa llega sola: no repetirla
+      if (prefsRef.current.notify && !pushActive()) notify(`🔔 Nuevo pedido #${o.code}`, `${who} · ${money(o.total)} · ${o.mode === 'delivery' ? 'Domicilio' : 'Recoge en el local'}`, `pedido-${o.code}`)
     })
     return () => {
       clearInterval(sync)

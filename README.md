@@ -39,6 +39,13 @@ Pedidos: cuando el cliente toca *Enviar a WhatsApp* se guarda una fila en `pedid
 
 **Antes de publicarlo** hay que correr `supabase/juego.sql` en Supabase (SQL Editor → Run). Si se publica sin ese paso, los pedidos nuevos no se podrán registrar en el admin porque la tabla no tiene las columnas del juego.
 
+## Notificaciones push (pedidos con el navegador cerrado)
+
+1. **SQL:** pega `supabase/push.sql` en SQL Editor → Run.
+2. **Función:** Supabase → Edge Functions → *Deploy a new function* → *Via Editor*, nombre `avisar-pedido`, pega `supabase/functions/avisar-pedido/index.ts` y despliega. En la configuración de la función **apaga "Verify JWT"** (la llama la base de datos).
+3. **Claves:** Edge Functions → Secrets: agrega `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` con los valores de `.vapid.local` (archivo local, no está en el repo). La llave pública también está en `src/lib/push.js`; si cambias las claves, cambia ambas.
+4. **En cada celular:** admin → Pedidos → *Notificaciones en este celular* → Activar → Enviar prueba. En iPhone primero hay que agregar la tienda a la pantalla de inicio y abrir el admin desde ese ícono (iOS 16.4+).
+
 ## Estructura
 
 - `src/data/defaultData.js`: menú de ejemplo y configuración inicial
@@ -46,6 +53,7 @@ Pedidos: cuando el cliente toca *Enviar a WhatsApp* se guarda una fila en `pedid
 - `src/lib/supabase.js`: lectura del menú, guardado y subida de fotos
 - `src/lib/orders.js`: registro, lectura, estados y avisos en vivo de pedidos
 - `src/lib/alerts.js`: campanita, notificaciones y pantalla encendida
+- `src/lib/push.js`, `public/sw.js` y `supabase/functions/avisar-pedido`: notificaciones push
 - `src/lib/game-api.js`, `src/lib/coupon.js` y `src/pages/Game.jsx`: mini juego, códigos y cupones (`supabase/juego.sql`)
 - `supabase/schema.sql`: tablas, permisos y bucket
 - `supabase/pedidos.sql`: tabla de pedidos

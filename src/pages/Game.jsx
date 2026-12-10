@@ -559,8 +559,8 @@ export default function Game() {
               <p>Ayuda a Chispa a pasar entre las ollas. Con el código de tu pedido ganas descuento para tu próxima compra.</p>
               {top > 0 && (
                 <ul className="game-tiers">
-                  {tiers.map((t) => (
-                    <li key={t.score}>
+                  {tiers.map((t, i) => (
+                    <li key={`${t.score}-${i}`}>
                       <b>{t.score}</b> puntos <span>→ {t.pct}% de descuento</span>
                     </li>
                   ))}

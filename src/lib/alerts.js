@@ -54,10 +54,10 @@ export async function askNotify() {
   if (!notifySupported()) return false
   return (await Notification.requestPermission()) === 'granted'
 }
-export function notify(title, body) {
+export function notify(title, body, tag = 'pedido-nuevo') {
   if (!notifyAllowed() || document.visibilityState === 'visible') return
   try {
-    const n = new Notification(title, { body, icon: '/favicon.svg', tag: 'pedido-nuevo', renotify: true })
+    const n = new Notification(title, { body, icon: '/icon-192.png', tag, renotify: true })
     n.onclick = () => (window.focus(), n.close())
   } catch {
     /* algunos celulares solo permiten notificaciones desde una app instalada */

@@ -11,6 +11,7 @@ import { DAYS_SHORT, formatPhone, money } from '../../lib/format'
 import { PAYMENT_LABELS, waLink } from '../../lib/whatsapp'
 import { useToast } from '../../lib/toast'
 import { Card, Segmented, Toggle } from './kit'
+import PushCard from './PushCard'
 
 const DAY = 86400000
 const startOfDay = (d = new Date()) => {
@@ -338,7 +339,7 @@ function AlertsCard({ alerts }) {
   const { toast } = useToast()
   const { prefs, setPrefs, audioOk } = alerts
   return (
-    <Card title="🔔 Avisos de pedidos nuevos" subtitle="Funcionan mientras el panel esté abierto, en cualquier pestaña">
+    <Card title="🔔 Avisos con el panel abierto" subtitle="Campanita y avisos mientras el admin esté abierto, en cualquier pestaña">
       <div className="alerts-grid">
         <Toggle label="Sonido" hint={audioOk ? 'Suena una campanita con cada pedido' : 'Toca cualquier parte de la página para activarlo'} checked={prefs.sound} onChange={(sound) => setPrefs({ sound })} />
         <Toggle label="Repetir hasta atender" hint="Vuelve a sonar cada 30 s si hay pedidos nuevos sin confirmar" checked={prefs.repeat} onChange={(repeat) => setPrefs({ repeat })} />
@@ -554,6 +555,7 @@ export default function OrdersSection({ confirm, alerts }) {
         </Card>
       </div>
 
+      {alerts && CLOUD && <PushCard />}
       {alerts && <AlertsCard alerts={alerts} />}
 
       <p className="orders-foot">
