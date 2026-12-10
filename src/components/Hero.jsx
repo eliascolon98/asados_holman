@@ -43,11 +43,11 @@ export default function Hero({ lastOrder, onRepeat, onExplore }) {
       </div>
       <div className="container hero-grid">
         <motion.div className="hero-copy" initial="hidden" animate="show">
-          <motion.p className="eyebrow" variants={fadeUp} custom={0}>
-            <span className="eyebrow-dot" /> Hoy es {today} · el menú ya está listo
+          <motion.p className="eyebrow ribbon" variants={fadeUp} custom={0}>
+            Menú del día · hoy es {today}
           </motion.p>
           <motion.h1 variants={fadeUp} custom={1}>
-            ¿Qué <span className="hl">almorzamos
+            Del <span className="hl">fogón
               <svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true">
                 <motion.path
                   d="M4 14 C 70 4, 150 4, 296 12"
@@ -57,10 +57,11 @@ export default function Hero({ lastOrder, onRepeat, onExplore }) {
                 />
               </svg>
             </span>{' '}
-            hoy?
+            a tu mesa
           </motion.h1>
           <motion.p className="hero-lead" variants={fadeUp} custom={2}>
-            {config.tagline}. Arma tu pedido en segundos y te llega directo por WhatsApp.
+            {config.tagline}. Arma tu pedido en 30 segundos, te llega listo a nuestro WhatsApp
+            {config.payments?.nequi ? ' y pagas por Nequi' : ''}.
           </motion.p>
 
           <motion.ul className="hero-chips" variants={fadeUp} custom={3}>

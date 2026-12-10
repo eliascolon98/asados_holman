@@ -2231,3 +2231,278 @@
 .remember-row {
   margin-top: 18px;
 }
+
+/* =====================================================================
+   Tema de la campaña "Del fogón a tu mesa": madera, rojo, mostaza y
+   letra manuscrita, igual que los menús impresos de El Fogón.
+   ===================================================================== */
+
+/* Anuncio: tablón de madera con letra mostaza */
+.announcement {
+  background: var(--wood-grain);
+  color: var(--yellow);
+  border-bottom: 3px solid var(--brand);
+}
+
+.announcement-close {
+  color: rgb(255 255 255 / 60%);
+}
+
+/* Marca con letra manuscrita */
+.brand-name {
+  font-family: var(--font-script);
+  font-weight: 400;
+  font-size: 1.32rem;
+  letter-spacing: 0;
+  color: var(--wood-ink);
+}
+
+.brand-logo {
+  background: var(--wood-grain);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 8%);
+}
+
+/* Hero: tablones de madera, título manuscrito y cinta roja */
+.hero {
+  background: var(--wood-grain);
+  color: #fff;
+}
+
+.hero-bg .blob {
+  opacity: 0.4;
+}
+
+.blob-a {
+  background: color-mix(in oklab, var(--brand) 80%, #ff8a00);
+}
+
+.blob-b {
+  background: var(--yellow);
+  opacity: 0.22;
+}
+
+.ribbon {
+  position: relative;
+  display: inline-block;
+  padding: 7px 22px 9px;
+  border-radius: 4px;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-script);
+  font-size: 1.12rem;
+  font-weight: 400;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 30%);
+  transform: rotate(-2deg);
+  clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%);
+}
+
+.hero h1 {
+  font-family: var(--font-script);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.05;
+  color: #fff;
+  text-shadow: 0 3px 0 rgb(0 0 0 / 35%);
+}
+
+.hl {
+  color: var(--yellow);
+}
+
+.hl path {
+  stroke: var(--brand);
+}
+
+.hero-lead {
+  color: rgb(255 255 255 / 85%);
+}
+
+.hero-chips li {
+  background: rgb(255 255 255 / 10%);
+  border-color: rgb(255 255 255 / 16%);
+  color: #fff;
+}
+
+.hero-chips svg {
+  color: var(--yellow);
+}
+
+.hero .btn-primary {
+  box-shadow: 0 12px 26px rgb(0 0 0 / 35%);
+}
+
+.hero .repeat-btn {
+  background: rgb(255 255 255 / 94%);
+  color: var(--ink);
+}
+
+.plate {
+  box-shadow:
+    0 0 0 12px rgb(255 255 255 / 92%),
+    0 0 0 16px var(--yellow),
+    0 40px 80px rgb(0 0 0 / 45%);
+}
+
+.float-chip {
+  color: var(--ink);
+}
+
+/* Mensajes clave de la campaña */
+.promises {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  padding: 22px 0;
+}
+
+.promises-grid {
+  list-style: none;
+  padding: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.promises-grid li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  border-left: 4px solid var(--yellow);
+}
+
+.promises-grid li:nth-child(even) {
+  border-left-color: var(--brand);
+}
+
+.promise-emoji {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.promises-grid strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+
+.promises-grid small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+/* En el celular van en fila deslizable para que el menú aparezca pronto */
+@media (max-width: 639px) {
+  .promises {
+    padding: 16px 0;
+  }
+
+  .promises-grid {
+    width: 100%;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 78%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+    padding: 4px 16px 8px;
+    scrollbar-width: none;
+  }
+
+  .promises-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .promises-grid li {
+    scroll-snap-align: start;
+  }
+}
+
+@media (min-width: 640px) {
+  .promises-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1000px) {
+  .promises-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Títulos de sección con letra manuscrita y subrayado mostaza */
+.section-head h2 {
+  font-family: var(--font-script);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--wood-ink);
+  background: linear-gradient(transparent 72%, color-mix(in oklab, var(--yellow) 55%, transparent) 72% 92%, transparent 92%);
+}
+
+.product-price {
+  color: var(--brand);
+}
+
+/* Pie de página en madera, con pedido para oficinas */
+.site-footer {
+  background: var(--wood-grain);
+  border-top: 4px solid var(--brand);
+}
+
+.site-footer .brand-name {
+  color: var(--yellow);
+}
+
+.footer-slogan {
+  font-family: var(--font-script);
+  font-size: 1.15rem;
+  color: #fff;
+}
+
+.team-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 14px;
+  align-items: center;
+  margin-bottom: 36px;
+  padding: 18px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 30%);
+}
+
+.team-card strong {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+}
+
+.team-card p {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: 0.92rem;
+}
+
+.team-emoji {
+  font-size: 2rem;
+}
+
+.team-card .btn {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 640px) {
+  .team-card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .team-card .btn {
+    grid-column: auto;
+  }
+}

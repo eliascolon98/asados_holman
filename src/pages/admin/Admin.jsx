@@ -935,6 +935,14 @@ export default function Admin() {
     sessionStorage.removeItem(SESSION_KEY)
     setPinOk(false)
   }
+  const askLogout = () =>
+    setConfirmState({
+      title: '¿Cerrar sesión?',
+      message: 'Para volver a entrar necesitarás tu usuario y contraseña.',
+      yes: 'Cerrar sesión',
+      emoji: '👋',
+      onYes: logout,
+    })
 
   if (!authed)
     return CLOUD ? (
@@ -986,10 +994,7 @@ export default function Admin() {
           <a className="btn btn-ghost btn-block" href="/" target="_blank" rel="noopener">
             <ExternalLink size={16} /> Ver tienda
           </a>
-          <button
-            className="link-btn"
-            onClick={logout}
-          >
+          <button className="link-btn" onClick={askLogout}>
             <LogOut size={16} /> Salir
           </button>
         </div>
@@ -1005,6 +1010,9 @@ export default function Admin() {
             <a className="btn btn-ghost btn-sm a-view" href="/" target="_blank" rel="noopener">
               <ExternalLink size={15} /> <span>Ver tienda</span>
             </a>
+            <button className="btn btn-ghost btn-sm a-view a-logout" onClick={askLogout} aria-label="Cerrar sesión">
+              <LogOut size={15} /> <span>Salir</span>
+            </button>
           </div>
         </header>
 

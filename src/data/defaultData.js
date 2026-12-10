@@ -7,15 +7,15 @@ const day = (open, from = '11:00', to = '15:30') => ({ open, from, to })
 
 export const DEFAULT_CONFIG = {
   name: 'El Fogón de Jholman',
-  tagline: 'Almuerzos caseros, calientitos y a tiempo',
+  tagline: 'Sabor casero, hecho al fogón',
   logoEmoji: '🔥',
   whatsapp: '573005948274',
-  brandColor: '#E4572E',
-  heroImage: img('1540189549336-e6e99c3679fe', 1200),
+  brandColor: '#D62828',
+  heroImage: img('1555939594-58d7cb561ad1', 1200),
   // Fotos que se usan cuando un plato o bebida no tiene foto propia
-  defaultFoodImage: img('1546069901-ba9599a7e63c'),
+  defaultFoodImage: img('1555939594-58d7cb561ad1'),
   defaultDrinkImage: img('1551024709-8f23befc6f87'),
-  announcement: '🔥 Hoy la limonada de coco va 2x1 con cualquier ejecutivo',
+  announcement: '🔥 Menú del día con sabor casero · Pagos por Nequi',
   address: 'Cl 22, Cra 17A-13',
   deliveryTime: '30–45 min',
   deliveryEnabled: true,

@@ -1,5 +1,5 @@
 :root {
-  --brand: #e4572e;
+  --brand: #d62828;
   --brand-ink: #fff;
   --brand-soft: color-mix(in oklab, var(--brand) 12%, white);
   --brand-softer: color-mix(in oklab, var(--brand) 6%, white);
@@ -14,12 +14,21 @@
   --line: #ece3d6;
   --green: #1f9d55;
   --red: #d64545;
-  --yellow: #f6b93b;
+  --yellow: #f5b800;
+  /* Madera de los menús impresos */
+  --wood: #3b2416;
+  --wood-2: #4a2e1c;
+  --wood-ink: #2a180d;
+  --wood-grain:
+    repeating-linear-gradient(178deg, transparent 0 5px, rgb(0 0 0 / 7%) 5px 6px, transparent 6px 13px),
+    repeating-linear-gradient(180deg, transparent 0 86px, rgb(0 0 0 / 35%) 86px 88px, rgb(255 255 255 / 4%) 88px 89px),
+    linear-gradient(100deg, #4e3020, #3b2416 40%, #4a2c1b 70%, #3a2315);
   --wa: #25d366;
   --wa-deep: #128c4a;
 
   --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
   --font-body: 'DM Sans', system-ui, sans-serif;
+  --font-script: 'Lobster', 'Bricolage Grotesque', cursive;
 
   --r-sm: 10px;
   --r-md: 16px;

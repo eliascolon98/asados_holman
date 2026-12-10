@@ -7,6 +7,7 @@ import { availableToday, getStoreStatus, DAYS, prettyTime } from '../lib/format'
 import { waLink } from '../lib/whatsapp'
 import Header, { AnnouncementBar } from '../components/Header'
 import Hero from '../components/Hero'
+import Promises from '../components/Promises'
 import Menu from '../components/Menu'
 import ProductSheet from '../components/ProductSheet'
 import { CartBar, CartDrawer } from '../components/Cart'
@@ -68,16 +69,30 @@ export default function Shop() {
       <Header status={status} onCart={() => setCartOpen(true)} />
       <main>
         <Hero lastOrder={lastOrder} onRepeat={repeat} onExplore={() => document.getElementById('menu')?.scrollIntoView({ behavior: 'smooth' })} />
+        <Promises />
         <Menu status={status} onOpen={(product) => setSheet({ product })} />
       </main>
 
       <footer className="site-footer">
+        <div className="container">
+          <div className="team-card">
+            <span className="team-emoji" aria-hidden="true">👔</span>
+            <div>
+              <strong>¿Almuerzo para todo el equipo?</strong>
+              <p>Arma un solo pedido con los platos de todos y te lo llevamos junto a la oficina.</p>
+            </div>
+            <a className="btn btn-primary" href="#menu" onClick={(e) => (e.preventDefault(), document.getElementById('menu')?.scrollIntoView({ behavior: 'smooth' }))}>
+              Armar pedido
+            </a>
+          </div>
+        </div>
         <div className="container footer-grid">
           <div>
             <div className="brand">
               <span className="brand-logo">{config.logoEmoji}</span>
               <span className="brand-name">{config.name}</span>
             </div>
+            <p className="footer-slogan">Del fogón a tu mesa · ¡Buen provecho!</p>
             <p>{config.tagline}.</p>
             <p>📍 {config.address}</p>
           </div>
