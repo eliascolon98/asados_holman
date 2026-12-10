@@ -1,7 +1,7 @@
 // Piezas de la campaña "Del fogón a tu mesa" para estados de WhatsApp e historias
 // (1080 × 1920). Se dibujan en un <canvas> con los platos de la tienda y el
 // estilo de los menús impresos: madera, cinta roja, mostaza y el número abajo.
-import { availableToday, DAYS, money, prettyTime } from './format'
+import { availableToday, DAYS, DAYS_SHORT, money, prettyTime } from './format'
 import { fullUrl, sized } from './images'
 import { isDrinkCategory } from './store'
 
@@ -23,25 +23,58 @@ export const campaignPhone = (config) => config.campaign?.phone || '300 749 4421
 export const campaignLink = (config) => (config.campaign?.link || (typeof location !== 'undefined' ? location.origin : '')).replace(/\/$/, '')
 const prettyLink = (l) => l.replace(/^https?:\/\//, '')
 
+/** Platos de las categorías que cumplen `test` que se pueden pedir HOY (activos y del día). */
 function dishes(store, test) {
-  const cats = store.categories.filter(test)
-  const ids = new Set(cats.map((c) => c.id))
-  const all = store.products.filter((p) => ids.has(p.categoryId))
-  const today = all.filter((p) => p.available && availableToday(p))
-  return { today, all, list: today.length ? today : all, empty: !today.length }
+  const ids = new Set(store.categories.filter(test).map((c) => c.id))
+  const list = store.products.filter((p) => ids.has(p.categoryId) && p.available && availableToday(p))
+  return { list, empty: !list.length }
 }
 
+/** Platos que se pueden destacar hoy (cualquier categoría que no sea bebida). */
+export const featurable = (store) => dishes(store, (c) => !isDrinkCategory(c)).list
+
 const imageOf = (store, p) => p?.image || store.config.defaultFoodImage
+const withPrice = (p) => ({ name: p.name, value: p.price ? money(p.price) : '' })
+const captionLine = (p) => `✅ ${p.name}${p.price ? ` · ${money(p.price)}` : ''}`
+
+/** Horario de la semana agrupando días seguidos con la misma hora (Lun – Vie…). */
+function weekHours(config) {
+  const order = [1, 2, 3, 4, 5, 6, 0]
+  const label = (d) => {
+    const s = config.schedule?.[d]
+    return s?.open ? `${prettyTime(s.from)} – ${prettyTime(s.to)}` : 'Cerrado'
+  }
+  const groups = []
+  order.forEach((d) => {
+    const v = label(d)
+    const last = groups[groups.length - 1]
+    if (last && last.value === v) last.days.push(d)
+    else groups.push({ days: [d], value: v })
+  })
+  return groups.map((g) => ({
+    name: g.days.length === 1 ? DAYS[g.days[0]] : `${DAYS_SHORT[g.days[0]]} – ${DAYS_SHORT[g.days[g.days.length - 1]]}`,
+    value: g.value,
+  }))
+}
+
+const payText = (config) => {
+  const p = config.payments || {}
+  const names = [p.nequi && 'Nequi', p.daviplata && 'Daviplata', p.transfer && 'transferencia', p.cash && 'efectivo'].filter(Boolean)
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} o ${names[names.length - 1]}` : names[0] || ''
+}
 
 /**
- * Las plantillas del banco. Cada una sabe si aplica a esta tienda (`when`),
- * qué dibujar (`spec`) y el texto sugerido para acompañarla (`caption`).
+ * Las plantillas del banco, en dos grupos:
+ * - `dishes`: se dibujan con los platos activos de hoy y sus precios. Si un plato
+ *   se agota o cambia de precio, la pieza cambia sola; sin platos activos no se puede usar.
+ * - `brand`: publicidad de la marca, sin platos ni precios: sirven cualquier día.
  */
 export const TEMPLATES = [
   {
     id: 'menu',
+    group: 'dishes',
     name: 'Menú del día',
-    hint: 'Los almuerzos disponibles hoy',
+    hint: 'Los almuerzos activos hoy, con precio',
     when: () => true,
     data: (s) => dishes(s, (c) => !isDrinkCategory(c) && !isBreakfast(c)),
     spec: (s, d) => {
@@ -51,23 +84,23 @@ export const TEMPLATES = [
         ribbon: 'MENÚ DEL DÍA',
         title: 'Hoy en el *fogón*',
         subtitle: h?.open ? `${DAYS[day]} · de ${prettyTime(h.from)} a ${prettyTime(h.to)}` : DAYS[day],
-        list: d.list.map((p) => p.name),
+        list: d.list.map(withPrice),
         photo: s.config.heroImage,
       }
     },
-    caption: (s, d, link) =>
-      `¡Buenos días! ☀️ Hoy en el fogón:\n${d.list
-        .slice(0, 8)
-        .map((p) => `✅ ${p.name}`)
-        .join('\n')}\nPide temprano y almuerza a tiempo 👉 ${link}`,
+    caption: (s, d, link) => `¡Buenos días! ☀️ Hoy en el fogón:\n${d.list.slice(0, 10).map(captionLine).join('\n')}\nPide temprano y almuerza a tiempo 👉 ${link}`,
   },
   {
     id: 'plato',
+    group: 'dishes',
     name: 'Plato estrella',
-    hint: 'Un plato con su foto y precio',
+    hint: 'Un plato activo con su foto y precio',
     pickProduct: true,
-    when: (s) => s.products.length > 0,
-    data: (s) => dishes(s, (c) => !isDrinkCategory(c)),
+    when: () => true,
+    data: (s) => {
+      const list = featurable(s)
+      return { list, empty: !list.length }
+    },
     spec: (s, d, p) => ({
       layout: 'photo',
       ribbon: 'PLATO ESTRELLA',
@@ -80,60 +113,80 @@ export const TEMPLATES = [
   },
   {
     id: 'desayuno',
+    group: 'dishes',
     name: 'Desayunos',
-    hint: 'Para publicar temprano',
+    hint: 'Los desayunos activos hoy',
     when: (s) => s.categories.some(isBreakfast),
     data: (s) => dishes(s, isBreakfast),
     spec: (s, d) => ({
       ribbon: 'DESAYUNOS',
       title: '¿Ya *desayunaste?*',
       subtitle: 'Calientito y con sabor casero',
-      list: d.list.map((p) => p.name),
+      list: d.list.map(withPrice),
       photo: imageOf(s, d.list.find((p) => p.image)),
     }),
-    caption: (s, d, link) =>
-      `☕ ¿Ya desayunaste? Hoy hay ${d.list
-        .slice(0, 6)
-        .map((p) => p.name.toLowerCase())
-        .join(', ')}.\nPide y te lo llevamos calientito 👉 ${link}`,
+    caption: (s, d, link) => `☕ ¿Ya desayunaste? Hoy tenemos:\n${d.list.slice(0, 8).map(captionLine).join('\n')}\nPide y te lo llevamos calientito 👉 ${link}`,
   },
   {
     id: 'pescado',
-    name: 'Viernes de pescado',
-    hint: 'Pescado frito entero',
+    group: 'dishes',
+    name: 'Pescados',
+    hint: 'Los pescados activos hoy',
     when: (s) => s.categories.some(isFish),
     data: (s) => dishes(s, isFish),
     spec: (s, d) => ({
-      ribbon: 'VIERNES DE PESCADO',
+      ribbon: 'HOY HAY PESCADO',
       title: 'Pescado frito *entero*',
       subtitle: 'Crocante, con limón y patacón',
-      list: d.list.map((p) => p.name),
+      list: d.list.map(withPrice),
       photo: imageOf(s, d.list.find((p) => p.image)),
     }),
-    caption: (s, d, link) =>
-      `🐟 Viernes de pescado frito: ${d.list.map((p) => p.name.toLowerCase()).join(', ')}.\nSe acaba rápido, aparta el tuyo 👉 ${link}`,
+    caption: (s, d, link) => `🐟 Hoy hay pescado frito:\n${d.list.map(captionLine).join('\n')}\nSe acaba rápido, aparta el tuyo 👉 ${link}`,
   },
   {
     id: 'alcanzas',
+    group: 'dishes',
     name: 'Todavía alcanzas',
-    hint: 'Para la tarde, si queda comida',
+    hint: 'Para la tarde, con lo que sigue activo',
     when: () => true,
     data: (s) => dishes(s, (c) => !isDrinkCategory(c) && !isBreakfast(c)),
     spec: (s, d) => ({
       ribbon: '¡TODAVÍA ALCANZAS!',
       title: 'Quedan pocas *porciones*',
       subtitle: 'Pide ya y te lo llevamos',
-      list: d.list.slice(0, 4).map((p) => p.name),
+      list: d.list.slice(0, 4).map(withPrice),
       photo: imageOf(s, d.list.find((p) => p.image)),
     }),
-    caption: (s, d, link) =>
-      `⏰ ¡Todavía alcanzas! Quedan pocas porciones de ${d.list
-        .slice(0, 2)
-        .map((p) => p.name.toLowerCase())
-        .join(' y ')}.\nPídelo ya 👉 ${link}`,
+    caption: (s, d, link) => `⏰ ¡Todavía alcanzas! Quedan pocas porciones de:\n${d.list.slice(0, 4).map(captionLine).join('\n')}\nPídelo ya 👉 ${link}`,
+  },
+
+  /* ---- Publicidad de la marca (sin platos) ---- */
+  {
+    id: 'marca',
+    group: 'brand',
+    name: 'Del fogón a tu mesa',
+    hint: 'Por qué pedir en El Fogón',
+    when: () => true,
+    spec: (s) => {
+      const pct = s.config.game?.enabled ? Math.max(0, ...(s.config.game?.tiers || []).map((t) => t.pct)) : 0
+      return {
+        layout: 'steps',
+        ribbon: 'SABOR CASERO',
+        title: 'Del *fogón* a tu mesa',
+        steps: [
+          { icon: '🔥', text: 'Carnes al carbón y sopa de hueso carnudo' },
+          { icon: '🍛', text: 'Un menú distinto cada día' },
+          { icon: '⚡', text: 'Pides en 30 segundos' },
+          pct ? { icon: '🎁', text: `Cada pedido trae premio: hasta ${pct} %` } : null,
+        ].filter(Boolean),
+        photo: s.config.heroImage,
+      }
+    },
+    caption: (s, d, link) => `🔥 Del fogón a tu mesa.\nComida casera de verdad: carnes al carbón, sopa de hueso carnudo y pescado frito entero. Un menú distinto cada día.\nPide en 30 segundos 👉 ${link}`,
   },
   {
     id: 'lanzamiento',
+    group: 'brand',
     name: 'Pide en línea',
     hint: 'Cuenta cómo pedir en la tienda',
     when: () => true,
@@ -148,7 +201,53 @@ export const TEMPLATES = [
       `🔥 ¡Ahora El Fogón de Jholman está en tu celular!\nArma tu almuerzo en 30 segundos, te llega listo a nuestro WhatsApp${s.config.payments?.nequi ? ' y pagas por Nequi' : ''}.\n👉 Pide aquí: ${link}\n📍 ${s.config.address}`,
   },
   {
+    id: 'domicilio',
+    group: 'brand',
+    name: 'Domicilios',
+    hint: 'Tiempo, costo y formas de pago',
+    when: (s) => s.config.deliveryEnabled || s.config.pickupEnabled,
+    spec: (s) => {
+      const c = s.config
+      const fee = c.deliveryFeeMode === 'confirm' ? 'Domicilio a convenir' : c.deliveryFee ? `Domicilio de ${money(c.deliveryFee)}` : 'Domicilio gratis'
+      return {
+        layout: 'steps',
+        ribbon: c.deliveryEnabled ? 'DOMICILIOS' : 'PARA RECOGER',
+        title: c.deliveryEnabled ? 'Te lo llevamos *calientito*' : 'Pide y *recoge* sin filas',
+        subtitle: c.deliveryEnabled && c.deliveryTime ? `Llega en ${c.deliveryTime}` : c.address ? `📍 ${c.address}` : '',
+        steps: [
+          c.deliveryEnabled && { icon: '🛵', text: fee },
+          c.deliveryEnabled && c.deliveryFeeMode !== 'confirm' && c.deliveryFee > 0 && c.freeDeliveryFrom > 0 && { icon: '🎉', text: `Gratis en pedidos desde ${money(c.freeDeliveryFrom)}` },
+          c.pickupEnabled && { icon: '🏪', text: 'También puedes recogerlo en el local' },
+          payText(c) && { icon: '💳', text: `Pagas con ${payText(c)}` },
+        ].filter(Boolean),
+        photo: c.heroImage,
+      }
+    },
+    caption: (s, d, link) => {
+      const c = s.config
+      return `🛵 ${c.deliveryEnabled ? `Te lo llevamos calientito${c.deliveryTime ? ` en ${c.deliveryTime}` : ''}` : 'Pide y recoge sin filas'}.\n${payText(c) ? `Pagas con ${payText(c)}.\n` : ''}Pide aquí 👉 ${link}`
+    },
+  },
+  {
+    id: 'horario',
+    group: 'brand',
+    name: 'Horario y dirección',
+    hint: 'Cuándo y dónde encontrarnos',
+    when: () => true,
+    spec: (s) => ({
+      ribbon: 'TE ESPERAMOS',
+      title: 'Nuestro *horario*',
+      subtitle: s.config.address ? `📍 ${s.config.address}` : '',
+      list: weekHours(s.config),
+      photo: s.config.heroImage,
+    }),
+    caption: (s, d, link) => `🕚 Nuestro horario:\n${weekHours(s.config)
+      .map((h) => `${h.name}: ${h.value}`)
+      .join('\n')}${s.config.address ? `\n📍 ${s.config.address}` : ''}\nPide aquí 👉 ${link}`,
+  },
+  {
     id: 'chispa',
+    group: 'brand',
     name: 'Juego Chispa',
     hint: 'Cada pedido trae premio',
     when: (s) => s.config.game?.enabled,
@@ -169,6 +268,7 @@ export const TEMPLATES = [
   },
   {
     id: 'oficinas',
+    group: 'brand',
     name: 'Pedidos de oficina',
     hint: 'Almuerzo para todo el equipo',
     when: () => true,
@@ -456,60 +556,97 @@ function checkMark(ctx, cx, cy, r) {
   ctx.stroke()
 }
 
-/** Lista con checks mostaza; achica la letra o resume con "+N más" si no cabe. */
-function listBlock(ctx, W, items, maxH) {
-  if (!items.length) return null
-  let size = 60
-  let shown = items
-  const fits = () => {
-    const lh = size * 1.42
-    return shown.length * lh <= maxH
-  }
-  while (size > 44 && !fits()) size -= 2
-  // Que el plato más largo quepa en una línea antes de recortarlo
-  const longest = (sz) => {
+/**
+ * Lista con checks mostaza. Cada ítem puede llevar un valor a la derecha
+ * (precio u horario) unido con puntos. Achica la letra o resume con "+N más" si no cabe.
+ */
+function listBlock(ctx, W, raw, maxH) {
+  if (!raw?.length) return null
+  const items = raw.map((t) => (typeof t === 'string' ? { name: t } : t))
+  const hasValue = items.some((t) => t.value)
+  const avail = W - 150
+  const widths = (sz) => {
     ctx.font = `700 ${sz}px ${BODY}`
-    return Math.max(...items.map((t) => ctx.measureText(t).width))
+    const n = Math.max(...items.map((t) => ctx.measureText(t.name).width))
+    ctx.font = `800 ${sz}px ${DISPLAY}`
+    const v = Math.max(0, ...items.map((t) => (t.value ? ctx.measureText(t.value).width : 0)))
+    return { n, v }
   }
-  while (size > 44 && longest(size) > W - 300) size -= 2
-  if (!fits()) {
-    const lh = size * 1.42
-    const n = Math.max(1, Math.floor(maxH / lh) - 1)
-    shown = [...items.slice(0, n), `+ ${items.length - n} más en la tienda`]
+  const need = (sz) => {
+    const { n, v } = widths(sz)
+    return sz * 1.25 + n + (hasValue ? v + sz * 1.4 : 0)
   }
+  let size = 60
+  while (size > 44 && items.length * size * 1.42 > maxH) size -= 2
+  while (size > 44 && need(size) > avail) size -= 2
   const lh = size * 1.42
-  ctx.font = `700 ${size}px ${BODY}`
-  const textW = Math.min(W - 260, Math.max(...shown.map((t) => ctx.measureText(t).width)))
-  const blockW = textW + size * 1.5
+  let shown = items
+  if (items.length * lh > maxH) {
+    const n = Math.max(1, Math.floor(maxH / lh) - 1)
+    shown = [...items.slice(0, n), { name: `+ ${items.length - n} más en la tienda`, more: true }]
+  }
+  const { v: valueW } = widths(size)
+  const blockW = Math.min(avail, need(size))
   return {
     h: shown.length * lh,
     draw(y) {
       const x = (W - blockW) / 2
-      ctx.textAlign = 'left'
+      const nameX = x + size * 1.25
+      const nameMax = blockW - size * 1.25 - (hasValue ? valueW + size * 1.4 : 0)
       ctx.textBaseline = 'middle'
       shown.forEach((t, i) => {
         const cy = y + i * lh + lh / 2
-        const more = t.startsWith('+ ')
-        if (!more) checkMark(ctx, x + size * 0.45, cy, size * 0.45)
-        ctx.font = `${more ? 600 : 700} ${more ? size * 0.8 : size}px ${BODY}`
-        ctx.fillStyle = more ? MUSTARD : '#fff'
         ctx.save()
         ctx.shadowColor = 'rgb(0 0 0 / 40%)'
         ctx.shadowOffsetY = 4
-        let label = t
-        while (ctx.measureText(label).width > textW && label.length > 4) label = label.slice(0, -2) + '…'
-        ctx.fillText(label, x + (more ? 0 : size * 1.25), cy + 2)
+        if (t.more) {
+          ctx.font = `600 ${size * 0.8}px ${BODY}`
+          ctx.fillStyle = MUSTARD
+          ctx.textAlign = 'left'
+          ctx.fillText(t.name, x, cy + 2)
+          ctx.restore()
+          return
+        }
+        ctx.restore()
+        checkMark(ctx, x + size * 0.45, cy, size * 0.45)
+        ctx.save()
+        ctx.shadowColor = 'rgb(0 0 0 / 40%)'
+        ctx.shadowOffsetY = 4
+        ctx.font = `700 ${size}px ${BODY}`
+        ctx.fillStyle = '#fff'
+        ctx.textAlign = 'left'
+        let label = t.name
+        while (ctx.measureText(label).width > nameMax && label.length > 4) label = label.slice(0, -2).trimEnd() + '…'
+        ctx.fillText(label, nameX, cy + 2)
+        const nameEnd = nameX + ctx.measureText(label).width
+        if (t.value) {
+          ctx.font = `800 ${size}px ${DISPLAY}`
+          ctx.fillStyle = MUSTARD
+          ctx.textAlign = 'right'
+          ctx.fillText(t.value, x + blockW, cy + 2)
+          const valueStart = x + blockW - ctx.measureText(t.value).width
+          // Puntos que unen el plato con su precio
+          ctx.shadowColor = 'transparent'
+          ctx.fillStyle = 'rgb(255 255 255 / 35%)'
+          for (let dx = nameEnd + size * 0.35; dx < valueStart - size * 0.35; dx += size * 0.32) {
+            ctx.beginPath()
+            ctx.arc(dx, cy + size * 0.22, size * 0.05, 0, Math.PI * 2)
+            ctx.fill()
+          }
+        }
         ctx.restore()
       })
     },
   }
 }
 
-function stepsBlock(ctx, W, steps) {
+/** Pasos numerados, o con emoji si el paso trae `icon`. */
+function stepsBlock(ctx, W, raw) {
+  const steps = raw.map((s) => (typeof s === 'string' ? { text: s } : s))
   const size = 50
   const lh = size * 1.25
   ctx.font = `700 ${size}px ${BODY}`
-  const rows = steps.map((s) => wrapText(ctx, s, W - 330))
+  const rows = steps.map((s) => wrapText(ctx, s.text, W - 330))
   const gap = 34
   const h = rows.reduce((a, r) => a + Math.max(110, r.length * lh), 0) + gap * (rows.length - 1)
   return {
@@ -519,15 +656,26 @@ function stepsBlock(ctx, W, steps) {
       let cy = y
       rows.forEach((lines, i) => {
         const rowH = Math.max(110, lines.length * lh)
+        const mid = cy + rowH / 2
         ctx.beginPath()
-        ctx.arc(x + 50, cy + rowH / 2, 50, 0, Math.PI * 2)
-        ctx.fillStyle = MUSTARD
+        ctx.arc(x + 50, mid, 50, 0, Math.PI * 2)
+        ctx.fillStyle = steps[i].icon ? 'rgb(255 255 255 / 14%)' : MUSTARD
         ctx.fill()
-        ctx.fillStyle = '#2a180d'
-        ctx.font = `800 56px ${DISPLAY}`
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
-        ctx.fillText(String(i + 1), x + 50, cy + rowH / 2 + 3)
+        if (steps[i].icon) {
+          ctx.lineWidth = 4
+          ctx.strokeStyle = MUSTARD
+          ctx.stroke()
+          // Opaco: con relleno transparente el emoji también saldría transparente
+          ctx.fillStyle = '#fff'
+          ctx.font = `52px ${EMOJI}`
+          ctx.fillText(steps[i].icon, x + 50, mid + 4)
+        } else {
+          ctx.fillStyle = '#2a180d'
+          ctx.font = `800 56px ${DISPLAY}`
+          ctx.fillText(String(i + 1), x + 50, mid + 3)
+        }
         ctx.font = `700 ${size}px ${BODY}`
         ctx.textAlign = 'left'
         ctx.fillStyle = '#fff'

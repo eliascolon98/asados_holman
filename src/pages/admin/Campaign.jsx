@@ -7,7 +7,7 @@ import { useStore } from '../../lib/store'
 import { useToast } from '../../lib/toast'
 import { uid } from '../../lib/format'
 import { CLOUD, uploadPhoto } from '../../lib/supabase'
-import { canvasToBlob, captionFor, renderPost, templateEmpty, TEMPLATES } from '../../lib/posts'
+import { canvasToBlob, captionFor, featurable, renderPost, templateEmpty, TEMPLATES } from '../../lib/posts'
 import { fullUrl } from '../../lib/images'
 import { WhatsAppIcon } from '../../components/ui'
 import { AField, Card, fileToDataUrl, fileToJpeg } from './kit'
@@ -31,17 +31,21 @@ function TemplateThumb({ store, template, onOpen }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store.products, store.categories, store.config, template])
   return (
-    <button className="post-card" onClick={onOpen}>
-      <span className="post-thumb">{src ? <img src={src} alt="" /> : <Loader2 className="spin" size={22} />}</span>
+    <button className={`post-card ${empty ? 'is-empty' : ''}`} onClick={onOpen} disabled={empty}>
+      <span className="post-thumb">
+        {src ? <img src={src} alt="" /> : <Loader2 className="spin" size={22} />}
+        {empty && <span className="post-empty-tag">Sin platos activos hoy</span>}
+      </span>
       <strong>{template.name}</strong>
-      <small>{empty ? 'Ningún plato activo hoy: sale todo el menú' : template.hint}</small>
+      <small>{empty ? 'Activa platos en Menú para usarla' : template.hint}</small>
     </button>
   )
 }
 
+/** Plato que se propone para "Plato estrella": uno activo hoy, mejor si tiene foto. */
 function defaultProduct(store) {
-  const list = store.products.filter((p) => p.available)
-  return list.find((p) => p.image) || list[0] || store.products.find((p) => p.image) || store.products[0]
+  const list = featurable(store)
+  return list.find((p) => p.image) || list[0]
 }
 
 function ShareSheet({ item, store, onClose, onSavePost, onDeletePost }) {
@@ -131,12 +135,11 @@ function ShareSheet({ item, store, onClose, onSavePost, onDeletePost }) {
           </div>
 
           {t?.pickProduct && (
-            <AField label="Plato">
+            <AField label="Plato" hint="Solo platos activos hoy, con su precio actual">
               <select value={productId} onChange={(e) => changeProduct(e.target.value)}>
-                {store.products.map((p) => (
+                {featurable(store).map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
-                    {p.available ? '' : ' (agotado)'}
                   </option>
                 ))}
               </select>
@@ -259,17 +262,29 @@ export default function CampaignSection({ confirm }) {
         </div>
       </Card>
 
-      <Card title="Plantillas con tu menú" subtitle="Se arman solas con los platos activos de hoy. Toca una para compartirla.">
+      <Card title="Con tus platos de hoy" subtitle="Muestran solo los platos activos y su precio actual. Si cambias un precio o agotas un plato, la pieza cambia sola.">
         <div className="posts-grid">
-          {templates.map((t) => (
-            <TemplateThumb key={t.id} store={store} template={t} onOpen={() => setOpen({ kind: 'template', template: t })} />
-          ))}
+          {templates
+            .filter((t) => t.group === 'dishes')
+            .map((t) => (
+              <TemplateThumb key={t.id} store={store} template={t} onOpen={() => setOpen({ kind: 'template', template: t })} />
+            ))}
+        </div>
+      </Card>
+
+      <Card title="Publicidad de la marca" subtitle="Sin platos ni precios: sirven cualquier día.">
+        <div className="posts-grid">
+          {templates
+            .filter((t) => t.group === 'brand')
+            .map((t) => (
+              <TemplateThumb key={t.id} store={store} template={t} onOpen={() => setOpen({ kind: 'template', template: t })} />
+            ))}
         </div>
       </Card>
 
       <Card
         title="Mis publicaciones"
-        subtitle="Sube tus menús y piezas para tenerlas a mano y compartirlas cuando quieras"
+        subtitle="Sube tus menús y piezas para compartirlas cuando quieras. Estas imágenes no cambian solas: si muestran precios o platos, revísalas antes de compartir."
         actions={
           <button className="btn btn-primary btn-sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
             {uploading ? <Loader2 size={16} className="spin" /> : <ImageUp size={16} />} {uploading ? 'Subiendo…' : 'Agregar'}

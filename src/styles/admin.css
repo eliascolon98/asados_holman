@@ -2064,3 +2064,28 @@
     display: none;
   }
 }
+
+.post-thumb {
+  position: relative;
+}
+
+.post-card.is-empty {
+  cursor: not-allowed;
+}
+
+.post-card.is-empty img {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.post-empty-tag {
+  position: absolute;
+  inset: auto 8px 10px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}
