@@ -2234,7 +2234,7 @@
 
 /* =====================================================================
    Tema de la campaña "Del fogón a tu mesa": madera, rojo, mostaza y
-   letra manuscrita, igual que los menús impresos de El Fogón.
+   igual que los menús impresos de El Fogón.
    ===================================================================== */
 
 /* Anuncio: tablón de madera con letra mostaza */
@@ -2248,12 +2248,8 @@
   color: rgb(255 255 255 / 60%);
 }
 
-/* Marca con letra manuscrita */
+/* Marca en color madera */
 .brand-name {
-  font-family: var(--font-script);
-  font-weight: 400;
-  font-size: 1.32rem;
-  letter-spacing: 0;
   color: var(--wood-ink);
 }
 
@@ -2262,7 +2258,7 @@
   box-shadow: inset 0 0 0 2px rgb(255 255 255 / 8%);
 }
 
-/* Hero: tablones de madera, título manuscrito y cinta roja */
+/* Hero: tablones de madera, título y cinta roja */
 .hero {
   background: var(--wood-grain);
   color: #fff;
@@ -2288,19 +2284,14 @@
   border-radius: 4px;
   background: var(--brand);
   color: #fff;
-  font-family: var(--font-script);
-  font-size: 1.12rem;
-  font-weight: 400;
+  font-size: 0.9rem;
+  font-weight: 700;
   box-shadow: 0 6px 16px rgb(0 0 0 / 30%);
   transform: rotate(-2deg);
   clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%);
 }
 
 .hero h1 {
-  font-family: var(--font-script);
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: 1.05;
   color: #fff;
   text-shadow: 0 3px 0 rgb(0 0 0 / 35%);
 }
@@ -2347,24 +2338,52 @@
   color: var(--ink);
 }
 
-/* Mensajes clave de la campaña */
+/* Mensajes clave de la campaña: carrusel que se mueve solo, sin fin.
+   La lista va dos veces seguidas y la pista corre la mitad de su ancho,
+   así el salto del final al inicio no se nota. Se detiene al tocarla o
+   pasar el mouse, y queda quieta (deslizable) si el celular pide menos movimiento. */
 .promises {
   background: var(--surface-2);
   border-bottom: 1px solid var(--line);
-  padding: 22px 0;
+  padding: 20px 0;
+  overflow: hidden;
 }
 
-.promises-grid {
+.promises-viewport {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+
+.promises-track {
+  display: flex;
+  width: max-content;
+  animation: promises-slide var(--promises-time, 40s) linear infinite;
+}
+
+.promises-viewport:hover .promises-track,
+.promises-viewport:focus-within .promises-track,
+.promises-viewport.is-paused .promises-track {
+  animation-play-state: paused;
+}
+
+@keyframes promises-slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.promises-list {
   list-style: none;
-  padding: 0;
-  margin-top: 0;
-  margin-bottom: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  margin: 0;
+  padding: 4px 0 8px;
+  display: flex;
+  gap: 14px;
+  padding-right: 14px;
 }
 
-.promises-grid li {
+.promises-list li {
+  flex: none;
+  width: min(78vw, 330px);
   display: flex;
   gap: 12px;
   align-items: flex-start;
@@ -2375,7 +2394,7 @@
   border-left: 4px solid var(--yellow);
 }
 
-.promises-grid li:nth-child(even) {
+.promises-list li.is-alt {
   border-left-color: var(--brand);
 }
 
@@ -2384,63 +2403,38 @@
   line-height: 1.2;
 }
 
-.promises-grid strong {
+.promises-list strong {
   display: block;
   font-family: var(--font-display);
   font-size: 1rem;
 }
 
-.promises-grid small {
+.promises-list small {
   display: block;
   color: var(--ink-2);
   font-size: 0.86rem;
   line-height: 1.4;
 }
 
-/* En el celular van en fila deslizable para que el menú aparezca pronto */
-@media (max-width: 639px) {
-  .promises {
-    padding: 16px 0;
-  }
-
-  .promises-grid {
-    width: 100%;
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: 78%;
+@media (prefers-reduced-motion: reduce) {
+  .promises-viewport {
     overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 16px;
-    padding: 4px 16px 8px;
-    scrollbar-width: none;
+    mask-image: none;
   }
 
-  .promises-grid::-webkit-scrollbar {
+  .promises-track {
+    animation: none;
+    padding-inline: 16px;
+  }
+
+  .promises-list[aria-hidden='true'],
+  .promises-list li[aria-hidden='true'] {
     display: none;
   }
-
-  .promises-grid li {
-    scroll-snap-align: start;
-  }
 }
 
-@media (min-width: 640px) {
-  .promises-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1000px) {
-  .promises-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-/* Títulos de sección con letra manuscrita y subrayado mostaza */
+/* Títulos de sección con subrayado mostaza */
 .section-head h2 {
-  font-family: var(--font-script);
-  font-weight: 400;
-  letter-spacing: 0;
   color: var(--wood-ink);
   background: linear-gradient(transparent 72%, color-mix(in oklab, var(--yellow) 55%, transparent) 72% 92%, transparent 92%);
 }
@@ -2460,8 +2454,9 @@
 }
 
 .footer-slogan {
-  font-family: var(--font-script);
-  font-size: 1.15rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
   color: #fff;
 }
 
