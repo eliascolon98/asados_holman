@@ -1,0 +1,15 @@
+{
+  "name": "El Fogón de Jholman",
+  "short_name": "El Fogón",
+  "description": "Pide tu almuerzo casero y recíbelo por WhatsApp.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FBF6EF",
+  "theme_color": "#E4572E",
+  "lang": "es-CO",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

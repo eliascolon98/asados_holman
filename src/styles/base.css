@@ -593,6 +593,14 @@ select:focus {
   pointer-events: none;
 }
 
+/* En el celular van abajo, sobre la barra del pedido, para no tapar el carrito de arriba */
+@media (max-width: 859px) {
+  .toasts {
+    top: auto;
+    bottom: calc(88px + var(--safe-b));
+  }
+}
+
 .toast {
   pointer-events: auto;
   display: flex;
