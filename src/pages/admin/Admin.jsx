@@ -13,6 +13,7 @@ import {
   Loader2,
   Lock,
   LogOut,
+  Megaphone,
   Palette,
   Pencil,
   ReceiptText,
@@ -32,6 +33,7 @@ import { FoodImage, WhatsAppIcon } from '../../components/ui'
 import { StatusPill } from '../../components/Header'
 import ProductEditor, { blankProduct } from './ProductEditor'
 import OrdersSection from './Orders'
+import CampaignSection from './Campaign'
 import { useOrderAlerts } from './useOrderAlerts'
 import { useAdminHomescreen } from '../../lib/homescreen'
 import '../../styles/admin.css'
@@ -46,6 +48,7 @@ const NAV = [
   { id: 'business', label: 'Negocio', icon: Store },
   { id: 'schedule', label: 'Horario', icon: CalendarClock },
   { id: 'brand', label: 'Marca', icon: Palette },
+  { id: 'campaign', label: 'Campaña', icon: Megaphone },
   // Copia de seguridad y PIN: solo en modo local. Con Supabase todo vive en la nube
   // y el botón de restaurar el menú de ejemplo borraría el menú real.
   ...(CLOUD ? [] : [{ id: 'data', label: 'Datos', icon: Database }]),
@@ -1037,6 +1040,7 @@ export default function Admin() {
             {tab === 'business' && <BusinessSection />}
             {tab === 'schedule' && <ScheduleSection />}
             {tab === 'brand' && <BrandSection />}
+            {tab === 'campaign' && <CampaignSection confirm={setConfirmState} />}
             {tab === 'data' && <DataSection confirm={setConfirmState} />}
           </motion.div>
         </AnimatePresence>

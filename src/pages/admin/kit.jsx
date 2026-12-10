@@ -95,7 +95,7 @@ export async function fileToDataUrl(file, max = 900) {
   return (await fileToCanvas(file, max)).toDataURL('image/jpeg', 0.78)
 }
 
-async function fileToJpeg(file, max = 1100, quality = 0.8) {
+export async function fileToJpeg(file, max = 1100, quality = 0.8) {
   const canvas = await fileToCanvas(file, max)
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('imagen'))), 'image/jpeg', quality))
 }

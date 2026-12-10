@@ -39,6 +39,8 @@ export const DEFAULT_CONFIG = {
   payments: { cash: true, nequi: true, daviplata: true, transfer: false },
   paymentInfo: { nequi: '300 594 8274', daviplata: '300 594 8274', transfer: '' },
   adminPin: '1234',
+  // Campaña: número y link que salen en las piezas, y banco de publicaciones propias
+  campaign: { phone: '300 749 4421', link: '', posts: [] },
   // Mini juego que se envía en el mensaje de WhatsApp: premios por puntaje para el próximo pedido
   game: {
     enabled: true,
