@@ -34,6 +34,7 @@ import { StatusPill } from '../../components/Header'
 import ProductEditor, { blankProduct } from './ProductEditor'
 import OrdersSection from './Orders'
 import { useOrderAlerts } from './useOrderAlerts'
+import { useAdminHomescreen } from '../../lib/homescreen'
 import '../../styles/admin.css'
 import { AField, Card, Confirm, ImageInput, MoneyInput, Segmented, Toggle } from './kit'
 
@@ -289,7 +290,7 @@ function MenuSection({ onEdit, confirm }) {
                 <motion.li key={p.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -30 }} className={`a-row ${!p.available ? 'is-off' : ''}`}>
                   <button className="a-row-main" onClick={() => onEdit(p)}>
                     <span className="a-thumb">
-                      <FoodImage {...imageFor(p)} emoji={p.emoji} alt="" />
+                      <FoodImage {...imageFor(p)} width={200} emoji={p.emoji} alt="" />
                     </span>
                     <span className="a-row-info">
                       <strong>{p.name}</strong>
@@ -909,6 +910,8 @@ export default function Admin() {
   const [pinOk, setPinOk] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1')
   const authed = CLOUD ? cloudAuth.status === 'in' : pinOk
   const alerts = useOrderAlerts(authed)
+  // "Agregar a inicio" desde aquí crea el ícono del admin, que abre directo en el panel
+  useEffect(useAdminHomescreen, [])
   const [tab, setTab] = useState(() => {
     const saved = sessionStorage.getItem(SESSION_KEY + ':tab')
     return NAV.some((n) => n.id === saved) ? saved : 'orders'

@@ -1,3 +1,4 @@
+import { markHasThumb } from './images'
 // Conexión con Supabase. Si no hay variables de entorno, la app sigue
 // funcionando como antes: todo se guarda en el navegador (modo local).
 //
@@ -57,10 +58,16 @@ export async function saveTienda(data) {
 }
 
 /** Sube una foto (ya comprimida) y devuelve su link público. */
-export async function uploadPhoto(blob) {
+/** Sube la foto en tamaño completo y, si viene, una versión pequeña para las tarjetas. */
+export async function uploadPhoto(blob, thumb) {
   const sb = await getSupabase()
-  const path = `menu/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`
-  const { error } = await sb.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' })
+  const name = `menu/${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  const opts = { contentType: 'image/jpeg', cacheControl: '31536000' }
+  const { error } = await sb.storage.from(PHOTO_BUCKET).upload(`${name}.jpg`, blob, opts)
   if (error) throw error
-  return sb.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl
+  const url = sb.storage.from(PHOTO_BUCKET).getPublicUrl(`${name}.jpg`).data.publicUrl
+  if (!thumb) return url
+  // Si la pequeña falla, la tienda usa la grande: no es motivo para fallar la subida
+  const small = await sb.storage.from(PHOTO_BUCKET).upload(`${name}-sm.jpg`, thumb, opts)
+  return small.error ? url : markHasThumb(url)
 }

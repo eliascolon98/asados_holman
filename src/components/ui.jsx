@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Minus, Plus } from 'lucide-react'
+import { fullUrl, sized } from '../lib/images'
 
-function FoodImageInner({ src, fallback, emoji = '🍽️', alt = '', className = '' }) {
-  const [current, setCurrent] = useState(src || fallback)
+function FoodImageInner({ src, fallback, width = 400, priority = false, emoji = '🍽️', alt = '', className = '' }) {
+  // Orden de intento: foto al tamaño justo → foto completa → foto por defecto → emoji
+  const [tries] = useState(() => [...new Set([sized(src, width), fullUrl(src), sized(fallback, width)].filter(Boolean))])
+  const [i, setI] = useState(0)
   const [loaded, setLoaded] = useState(false)
-  // Si la foto falla, probamos la foto por defecto y al final el emoji
+  const current = tries[i]
   const onError = () => {
     setLoaded(false)
-    setCurrent((c) => (fallback && c !== fallback ? fallback : null))
+    setI((n) => n + 1)
   }
   if (!current)
     return (
@@ -20,7 +23,8 @@ function FoodImageInner({ src, fallback, emoji = '🍽️', alt = '', className 
     <img
       src={current}
       alt={alt}
-      loading="lazy"
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : 'auto'}
       decoding="async"
       draggable="false"
       className={`food-img ${loaded ? 'is-loaded' : ''} ${className}`}
@@ -31,7 +35,7 @@ function FoodImageInner({ src, fallback, emoji = '🍽️', alt = '', className 
 }
 
 export function FoodImage(props) {
-  return <FoodImageInner key={`${props.src}|${props.fallback}`} {...props} />
+  return <FoodImageInner key={`${props.src}|${props.fallback}|${props.width}`} {...props} />
 }
 
 /** Número que "rueda" al cambiar. */

@@ -508,7 +508,7 @@ export default function Checkout({ status, onClose, onDone }) {
                       {cart.items.map((it) => (
                         <li key={it.key}>
                           <span className="ticket-thumb">
-                            <FoodImage {...imageFor(it)} emoji={it.emoji} alt="" />
+                            <FoodImage {...imageFor(it)} width={200} emoji={it.emoji} alt="" />
                           </span>
                           <span className="ticket-item">
                             <strong>

@@ -100,7 +100,7 @@ function Upsell({ onOpenProduct }) {
               toast(`${p.name} agregado`, { icon: '✅' })
             }}
           >
-            <FoodImage {...imageFor(p)} emoji={p.emoji} alt="" />
+            <FoodImage {...imageFor(p)} width={320} emoji={p.emoji} alt="" />
             <span className="upsell-name">{p.name}</span>
             <span className="upsell-price">
               {money(p.price)} <Plus size={14} strokeWidth={3} />
@@ -186,7 +186,7 @@ export function CartDrawer({ onClose, onCheckout, onEdit, onOpenProduct }) {
                       transition={{ type: 'spring', stiffness: 400, damping: 36 }}
                     >
                       <div className="cart-thumb">
-                        <FoodImage {...imageFor(it)} emoji={it.emoji} alt="" />
+                        <FoodImage {...imageFor(it)} width={200} emoji={it.emoji} alt="" />
                       </div>
                       <div className="cart-info">
                         <div className="cart-row">

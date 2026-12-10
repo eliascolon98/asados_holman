@@ -12,7 +12,13 @@
     <meta name="description" content="Almuerzos caseros, calientitos y a tiempo. Arma tu pedido en segundos y te llega directo por WhatsApp." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=DM+Sans:opsz,wght@9..40,400..700&display=swap" rel="stylesheet" />
+    <!-- Fuentes sin bloquear: el texto aparece de una con la fuente del sistema (importa en datos lentos) -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&amp;family=DM+Sans:opsz,wght@9..40,400..700&amp;display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&amp;family=DM+Sans:opsz,wght@9..40,400..700&amp;display=swap" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&amp;family=DM+Sans:opsz,wght@9..40,400..700&amp;display=swap" /></noscript>
+    <!-- El menú viene de Supabase: abrir la conexión mientras carga la página -->
+    <link rel="preconnect" href="https://dqfcidtrhlcfzyckgxhj.supabase.co" crossorigin />
+    <link rel="dns-prefetch" href="https://images.unsplash.com" />
     <title>El Fogón de Jholman · Pide tu almuerzo</title>
 
     <!-- Vista previa al compartir el link (WhatsApp, Facebook…) -->

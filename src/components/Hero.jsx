@@ -103,7 +103,7 @@ export default function Hero({ lastOrder, onRepeat, onExplore }) {
           style={{ rotateX: rotX, rotateY: rotY }}
         >
           <div className="plate">
-            <FoodImage src={config.heroImage} alt="Plato del día" emoji={config.logoEmoji} />
+            <FoodImage src={config.heroImage} width={800} priority alt="Plato del día" emoji={config.logoEmoji} />
           </div>
           {cheapest && (
             <motion.div className="float-wrap chip-a" style={{ x: chipX, y: chipY }}>

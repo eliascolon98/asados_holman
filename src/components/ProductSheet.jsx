@@ -123,7 +123,7 @@ export default function ProductSheet({ product, editing, onClose }) {
       >
         <div className="sheet-media" ref={mediaRef} onPointerDown={(e) => !isDesktop && drag.start(e)}>
           <span className="grabber" />
-          <FoodImage {...img} emoji={product.emoji} alt={product.name} />
+          <FoodImage {...img} width={900} priority emoji={product.emoji} alt={product.name} />
           <button className="icon-btn sheet-close" onClick={onClose} aria-label="Cerrar">
             <X size={20} />
           </button>

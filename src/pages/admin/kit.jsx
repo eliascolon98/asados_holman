@@ -95,9 +95,9 @@ export async function fileToDataUrl(file, max = 900) {
   return (await fileToCanvas(file, max)).toDataURL('image/jpeg', 0.78)
 }
 
-async function fileToJpeg(file, max = 1200) {
+async function fileToJpeg(file, max = 1100, quality = 0.8) {
   const canvas = await fileToCanvas(file, max)
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('imagen'))), 'image/jpeg', 0.8))
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('imagen'))), 'image/jpeg', quality))
 }
 
 export function ImageInput({ value, onChange, onError }) {
@@ -134,7 +134,7 @@ export function ImageInput({ value, onChange, onError }) {
           setUploading(true)
           try {
             // En la nube la foto va a Supabase Storage; sin nube, queda dentro del navegador
-            onChange(CLOUD ? await uploadPhoto(await fileToJpeg(f)) : await fileToDataUrl(f))
+            onChange(CLOUD ? await uploadPhoto(await fileToJpeg(f), await fileToJpeg(f, 420, 0.72)) : await fileToDataUrl(f))
           } catch {
             onError?.()
           } finally {
