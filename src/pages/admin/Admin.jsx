@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { CLOUD, emailToUser, getSupabase, saveTienda, userToEmail } from '../../lib/supabase'
 import { AnimatePresence, motion, useAnimate } from 'motion/react'
 import { Link } from 'react-router'
 import {
@@ -10,6 +11,7 @@ import {
   Database,
   Delete,
   ExternalLink,
+  Loader2,
   Lock,
   LogOut,
   Palette,
@@ -98,6 +100,102 @@ function PinGate({ onOk }) {
           )}
         </div>
         <small className="pin-hint">PIN inicial: 1234 (cámbialo en “Datos”)</small>
+        <Link to="/" className="link-btn">
+          ← Volver a la tienda
+        </Link>
+      </motion.div>
+    </div>
+  )
+}
+
+/* ---------------- Login con correo (Supabase) ---------------- */
+function useCloudAuth() {
+  const [auth, setAuth] = useState({ status: CLOUD ? 'loading' : 'off' })
+
+  useEffect(() => {
+    if (!CLOUD) return
+    let alive = true
+    let sub
+    const check = async (session) => {
+      if (!session) return alive && setAuth({ status: 'out' })
+      const sb = await getSupabase()
+      const { data, error } = await sb.rpc('is_admin')
+      if (!alive) return
+      if (error) setAuth({ status: 'error', user: emailToUser(session.user.email) })
+      else setAuth({ status: data ? 'in' : 'denied', user: emailToUser(session.user.email) })
+    }
+    getSupabase().then((sb) => {
+      if (!alive) return
+      // Supabase pide no llamar a la base dentro de este callback: se difiere un instante
+      sub = sb.auth.onAuthStateChange((_event, session) => setTimeout(() => check(session), 0)).data.subscription
+    })
+    return () => {
+      alive = false
+      sub?.unsubscribe()
+    }
+  }, [])
+
+  return auth
+}
+
+function CloudLogin({ auth }) {
+  const { config } = useStore()
+  const [user, setUser] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [scope, animate] = useAnimate()
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    const sb = await getSupabase()
+    const { error } = await sb.auth.signInWithPassword({ email: userToEmail(user), password })
+    setBusy(false)
+    if (error) {
+      setError(/invalid/i.test(error.message) ? 'Usuario o contraseña incorrectos' : 'No pudimos entrar. Revisa tu conexión.')
+      animate(scope.current, { x: [0, -12, 12, -6, 6, 0] }, { duration: 0.4 })
+    }
+  }
+
+  const denied = auth.status === 'denied' || auth.status === 'error'
+
+  return (
+    <div className="pin-page">
+      <motion.div ref={scope} className="pin-card login-card" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
+        <span className="pin-logo">{config.logoEmoji}</span>
+        <h1>{config.name}</h1>
+        {auth.status === 'loading' ? (
+          <p>
+            <Loader2 size={16} className="spin" /> Revisando tu sesión…
+          </p>
+        ) : denied ? (
+          <>
+            <p className="login-denied">
+              {auth.status === 'denied'
+                ? `El usuario “${auth.user}” no tiene permiso para administrar esta tienda.`
+                : 'No pudimos revisar tus permisos. ¿Ya corriste el SQL en Supabase?'}
+            </p>
+            <button className="btn btn-ghost btn-block" onClick={async () => (await getSupabase()).auth.signOut()}>
+              <LogOut size={16} /> Entrar con otro usuario
+            </button>
+          </>
+        ) : (
+          <>
+            <p>
+              <Lock size={14} /> Entra con tu usuario de administrador
+            </p>
+            <form className="login-form" onSubmit={submit}>
+              <input autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Usuario" value={user} onChange={(e) => setUser(e.target.value.replace(/\s/g, ''))} required />
+              <input type="password" autoComplete="current-password" placeholder="Contraseña" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              {error && <span className="login-error">{error}</span>}
+              <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
+                {busy ? <Loader2 size={18} className="spin" /> : 'Entrar'}
+              </button>
+            </form>
+          </>
+        )}
         <Link to="/" className="link-btn">
           ← Volver a la tienda
         </Link>
@@ -568,7 +666,7 @@ function BrandSection() {
           <div className="hero-admin-preview">
             <FoodImage src={config.heroImage} emoji={config.logoEmoji} alt="" />
           </div>
-          <ImageInput value={config.heroImage} onChange={(heroImage) => updateConfig({ heroImage })} onError={() => toast('No pudimos leer esa imagen', { tone: 'error' })} />
+          <ImageInput value={config.heroImage} onChange={(heroImage) => updateConfig({ heroImage })} onError={() => toast('No pudimos subir esa imagen', { tone: 'error' })} />
         </div>
       </Card>
 
@@ -583,7 +681,7 @@ function BrandSection() {
                 <FoodImage src={config[key]} emoji={emoji} alt="" />
                 <span>{label}</span>
               </div>
-              <ImageInput value={config[key]} onChange={(v) => updateConfig({ [key]: v })} onError={() => toast('No pudimos leer esa imagen', { tone: 'error' })} />
+              <ImageInput value={config[key]} onChange={(v) => updateConfig({ [key]: v })} onError={() => toast('No pudimos subir esa imagen', { tone: 'error' })} />
             </div>
           ))}
         </div>
@@ -639,9 +737,15 @@ function DataSection({ confirm }) {
     <>
       <div className="a-notice">
         <strong>💡 Dónde se guardan tus cambios</strong>
-        <p>
-          Por ahora todo se guarda en <b>este navegador</b>. Para que los cambios lleguen a todos tus clientes desde cualquier dispositivo, el siguiente paso es conectar un servidor. Mientras tanto, usa la copia de seguridad para mover tu menú entre equipos.
-        </p>
+        {store.cloud ? (
+          <p>
+            Todo se guarda <b>en la nube</b> apenas lo cambias, y tus clientes lo ven al recargar la tienda. Puedes entrar desde cualquier celular o computador con tu usuario.
+          </p>
+        ) : (
+          <p>
+            Por ahora todo se guarda en <b>este navegador</b>. Para que los cambios lleguen a todos tus clientes desde cualquier dispositivo, conecta Supabase (mira el README). Mientras tanto, usa la copia de seguridad para mover tu menú entre equipos.
+          </p>
+        )}
       </div>
 
       <Card title="Copia de seguridad">
@@ -656,6 +760,7 @@ function DataSection({ confirm }) {
         </div>
       </Card>
 
+      {!store.cloud && (
       <Card title="PIN de administrador" subtitle="4 dígitos para entrar a este panel">
         <form
           className="pin-change"
@@ -673,6 +778,7 @@ function DataSection({ confirm }) {
           </button>
         </form>
       </Card>
+      )}
 
       <Card title="Zona de cuidado">
         <button
@@ -680,7 +786,7 @@ function DataSection({ confirm }) {
           onClick={() =>
             confirm({
               title: '¿Restaurar el menú de ejemplo?',
-              message: 'Perderás todos tus platos, categorías y ajustes. Descarga una copia antes si la necesitas.',
+              message: store.cloud ? 'Tus clientes verán el menú de ejemplo. Perderás todos tus platos, categorías y ajustes; descarga una copia antes si la necesitas.' : 'Perderás todos tus platos, categorías y ajustes. Descarga una copia antes si la necesitas.',
               yes: 'Restaurar',
               danger: true,
               onYes: () => {
@@ -699,12 +805,16 @@ function DataSection({ confirm }) {
 
 /* ---------------- Layout ---------------- */
 function SavedBadge() {
-  const { savedAt, saveError } = useStore()
+  const { savedAt, saveError, saving, cloud } = useStore()
   return (
     <AnimatePresence mode="wait">
       {saveError ? (
         <motion.span key="err" className="saved is-error" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          ⚠️ Sin espacio: usa fotos por link
+          {cloud ? '⚠️ No se pudo guardar, reintentando…' : '⚠️ Sin espacio: usa fotos por link'}
+        </motion.span>
+      ) : saving ? (
+        <motion.span key="saving" className="saved is-saving" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <Loader2 size={14} className="spin" /> Guardando…
         </motion.span>
       ) : savedAt ? (
         <motion.span key={savedAt} className="saved" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
@@ -716,9 +826,11 @@ function SavedBadge() {
 }
 
 export default function Admin() {
-  const { config, dispatch } = useStore()
+  const { config, dispatch, connectWriter } = useStore()
   const { toast } = useToast()
-  const [authed, setAuthed] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1')
+  const cloudAuth = useCloudAuth()
+  const [pinOk, setPinOk] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1')
+  const authed = CLOUD ? cloudAuth.status === 'in' : pinOk
   const [tab, setTab] = useState(() => sessionStorage.getItem(SESSION_KEY + ':tab') || 'menu')
   const [editing, setEditing] = useState(null)
   const [confirmState, setConfirmState] = useState(null)
@@ -728,14 +840,27 @@ export default function Admin() {
     window.scrollTo({ top: 0 })
   }, [tab])
 
+  // Con un admin conectado, cada cambio se publica en Supabase
+  useEffect(() => {
+    if (CLOUD && authed) return connectWriter(saveTienda)
+  }, [authed, connectWriter])
+
   const current = useMemo(() => NAV.find((n) => n.id === tab) || NAV[0], [tab])
 
+  const logout = async () => {
+    if (CLOUD) await (await getSupabase()).auth.signOut()
+    sessionStorage.removeItem(SESSION_KEY)
+    setPinOk(false)
+  }
+
   if (!authed)
-    return (
+    return CLOUD ? (
+      <CloudLogin auth={cloudAuth} />
+    ) : (
       <PinGate
         onOk={() => {
           sessionStorage.setItem(SESSION_KEY, '1')
-          setAuthed(true)
+          setPinOk(true)
         }}
       />
     )
@@ -779,10 +904,7 @@ export default function Admin() {
           </a>
           <button
             className="link-btn"
-            onClick={() => {
-              sessionStorage.removeItem(SESSION_KEY)
-              setAuthed(false)
-            }}
+            onClick={logout}
           >
             <LogOut size={16} /> Salir
           </button>

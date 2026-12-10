@@ -1162,3 +1162,26 @@
   font-size: 0.78rem;
   white-space: nowrap;
 }
+
+/* Login con correo (Supabase) */
+.login-form {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin: 6px 0 4px;
+}
+.login-error,
+.login-denied {
+  color: var(--red);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.login-denied {
+  line-height: 1.45;
+}
+.login-card .btn-block {
+  width: 100%;
+}
+.saved.is-saving {
+  color: var(--ink-3);
+}

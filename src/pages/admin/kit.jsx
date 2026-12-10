@@ -1,9 +1,10 @@
 /* eslint-disable react-refresh/only-export-components */
 // Piezas reutilizables del panel de administración
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ImageUp, Link2 } from 'lucide-react'
+import { ImageUp, Link2, Loader2 } from 'lucide-react'
 import { money } from '../../lib/format'
+import { CLOUD, uploadPhoto } from '../../lib/supabase'
 
 export function Card({ title, subtitle, children, actions }) {
   return (
@@ -71,30 +72,37 @@ export function MoneyInput({ value, onChange, placeholder = '0' }) {
   )
 }
 
-/** Redimensiona y comprime una imagen local a dataURL (para no llenar el almacenamiento). */
-export function fileToDataUrl(file, max = 900) {
+/** Redimensiona y comprime una imagen local a JPEG (para no subir fotos pesadas). */
+function fileToCanvas(file, max) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = reject
-    reader.onload = () => {
-      const img = new Image()
-      img.onerror = reject
-      img.onload = () => {
-        const scale = Math.min(1, max / Math.max(img.width, img.height))
-        const canvas = document.createElement('canvas')
-        canvas.width = Math.round(img.width * scale)
-        canvas.height = Math.round(img.height * scale)
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
-        resolve(canvas.toDataURL('image/jpeg', 0.78))
-      }
-      img.src = reader.result
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onerror = () => (URL.revokeObjectURL(url), reject(new Error('imagen')))
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      const scale = Math.min(1, max / Math.max(img.width, img.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(img.width * scale)
+      canvas.height = Math.round(img.height * scale)
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+      resolve(canvas)
     }
-    reader.readAsDataURL(file)
+    img.src = url
   })
+}
+
+export async function fileToDataUrl(file, max = 900) {
+  return (await fileToCanvas(file, max)).toDataURL('image/jpeg', 0.78)
+}
+
+async function fileToJpeg(file, max = 1200) {
+  const canvas = await fileToCanvas(file, max)
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('imagen'))), 'image/jpeg', 0.8))
 }
 
 export function ImageInput({ value, onChange, onError }) {
   const fileRef = useRef(null)
+  const [uploading, setUploading] = useState(false)
   const isData = value?.startsWith('data:')
   return (
     <div className="image-input">
@@ -105,10 +113,10 @@ export function ImageInput({ value, onChange, onError }) {
         <input value={isData ? 'Imagen subida desde tu equipo' : value || ''} readOnly={isData} onChange={(e) => onChange(e.target.value)} placeholder="Pega el link de una imagen" />
       </div>
       <div className="image-input-actions">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => fileRef.current?.click()}>
-          <ImageUp size={16} /> Subir foto
+        <button type="button" className="btn btn-ghost btn-sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
+          {uploading ? <Loader2 size={16} className="spin" /> : <ImageUp size={16} />} {uploading ? 'Subiendo…' : 'Subir foto'}
         </button>
-        {value && (
+        {value && !uploading && (
           <button type="button" className="link-btn danger" onClick={() => onChange('')}>
             Quitar
           </button>
@@ -123,10 +131,14 @@ export function ImageInput({ value, onChange, onError }) {
           const f = e.target.files?.[0]
           e.target.value = ''
           if (!f) return
+          setUploading(true)
           try {
-            onChange(await fileToDataUrl(f))
+            // En la nube la foto va a Supabase Storage; sin nube, queda dentro del navegador
+            onChange(CLOUD ? await uploadPhoto(await fileToJpeg(f)) : await fileToDataUrl(f))
           } catch {
             onError?.()
+          } finally {
+            setUploading(false)
           }
         }}
       />

@@ -10,17 +10,29 @@ npm run dev
 ```
 
 - Tienda: `http://localhost:5173/#/`
-- Panel: `http://localhost:5173/#/admin` (PIN inicial **1234**, se cambia en *Datos*)
+- Panel: `http://localhost:5173/#/admin`
+
+Sin `.env.local` la app corre en **modo local**: todo se guarda en el navegador y el panel pide un PIN (inicial **1234**, solo para demo). Con Supabase configurado pide usuario y contraseña.
+
+## Supabase (menú compartido para todos)
+
+1. Crea un proyecto en supabase.com.
+2. En **SQL Editor** pega y corre [`supabase/schema.sql`](supabase/schema.sql). Crea la tabla del menú, los permisos y el bucket de fotos.
+3. En **Authentication → Users → Add user** crea el usuario del panel. Supabase pide correo, así que el usuario `jholman` se escribe `jholman@asados-holman.vercel.app` (no se envía ningún correo). Marca *Auto Confirm User*.
+4. En **SQL Editor** corre la última línea de `schema.sql` con ese usuario para volverlo administrador.
+5. En **Authentication → Sign In / Providers** desactiva *Allow new users to sign up* (solo entran las cuentas que tú crees).
+6. Copia `.env.example` a `.env.local` con la *Project URL* y la clave *publishable/anon* (nunca la *secret*).
+7. En Vercel → *Settings → Environment Variables* agrega `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` y vuelve a desplegar.
+
+Cómo funciona: el menú y la configuración viven en una sola fila (`tienda.data`, JSON). La tienda la lee con un `fetch` liviano y guarda una copia en el navegador para cargar rápido. El panel carga `@supabase/supabase-js` solo cuando se abre, guarda cada cambio (con una pausa de 0,7 s para agruparlos) y sube las fotos al bucket `fotos`. Solo las cuentas en la tabla `admins` pueden escribir.
 
 ## Estructura
 
 - `src/data/defaultData.js`: menú de ejemplo y configuración inicial
-- `src/lib/store.jsx`: datos de la tienda (hoy en `localStorage`; aquí se conecta el backend)
+- `src/lib/store.jsx`: datos de la tienda (Supabase o `localStorage`)
+- `src/lib/supabase.js`: lectura del menú, guardado y subida de fotos
+- `supabase/schema.sql`: tablas, permisos y bucket
 - `src/lib/cart.jsx`: carrito, último pedido y datos del cliente
 - `src/lib/whatsapp.js`: arma el mensaje y el link de WhatsApp
 - `src/components/`: tienda (hero, menú, hoja de producto, carrito, checkout, pantalla final)
 - `src/pages/admin/`: panel (menú, categorías, negocio, horario, marca, datos)
-
-## Pendiente
-
-Los cambios del admin se guardan en el navegador donde se hacen. Para que lleguen a todos los clientes hay que conectar un backend (Supabase, Firebase o API propia) en `src/lib/store.jsx`. El PIN del panel solo sirve para la demo y no es seguridad real.

@@ -265,7 +265,7 @@ export default function ProductEditor({ initial, onClose, onDelete }) {
           <div className="field">
             <span className="field-label">Foto</span>
             <div className="image-row">
-              <ImageInput value={p.image} onChange={(image) => set({ image })} onError={() => toast('No pudimos leer esa imagen', { tone: 'error' })} />
+              <ImageInput value={p.image} onChange={(image) => set({ image })} onError={() => toast('No pudimos subir esa imagen', { tone: 'error' })} />
               <label className="emoji-input" title="Emoji si no hay foto">
                 <input value={p.emoji || ''} placeholder="🍽️" maxLength={4} onChange={(e) => set({ emoji: e.target.value })} aria-label="Emoji de respaldo" />
               </label>

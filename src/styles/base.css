@@ -660,3 +660,24 @@ select:focus {
     scroll-behavior: auto !important;
   }
 }
+
+/* Pantalla de carga mientras llega el menú desde la nube */
+.boot {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  color: var(--ink-2, #555);
+}
+.boot-emoji {
+  font-size: 48px;
+  animation: boot-pulse 1.2s ease-in-out infinite;
+}
+@keyframes boot-pulse {
+  50% {
+    transform: scale(1.15);
+  }
+}
