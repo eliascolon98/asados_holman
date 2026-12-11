@@ -39,7 +39,8 @@ export function getStoreStatus(config, now = new Date()) {
     if (!s?.open) continue
     if (i === 0 && mins >= toMin(s.from)) continue
     const when = i === 0 ? 'hoy' : i === 1 ? 'mañana' : `el ${DAYS[d].toLowerCase()}`
-    return { open: false, label: 'Cerrado', detail: `Abre ${when} ${prettyTime(s.from)}` }
+    // laterToday: todavía no abre hoy (de mañana), no es que ya cerró
+    return { open: false, label: 'Cerrado', detail: `Abre ${when} ${prettyTime(s.from)}`, laterToday: i === 0 }
   }
   return { open: false, label: 'Cerrado', detail: 'Sin horario disponible' }
 }
@@ -57,12 +58,20 @@ export function daysLabel(days = []) {
   return 'Solo ' + days.map((d) => DAYS_SHORT[d]).join(', ')
 }
 
+/** Los 10 dígitos del celular. Quita el +57 si lo pegaron o lo puso el autocompletar. */
+export const phoneDigits = (raw = '') => {
+  let d = String(raw).replace(/\D/g, '')
+  if (d.length > 10 && d.startsWith('0057')) d = d.slice(4)
+  else if (d.length > 10 && d.startsWith('57')) d = d.slice(2)
+  return d.slice(0, 10)
+}
+
 export const formatPhone = (raw = '') => {
-  const d = raw.replace(/\D/g, '').slice(0, 10)
+  const d = phoneDigits(raw)
   return [d.slice(0, 3), d.slice(3, 6), d.slice(6, 10)].filter(Boolean).join(' ')
 }
 
-export const isValidPhone = (raw = '') => /^3\d{9}$/.test(raw.replace(/\D/g, ''))
+export const isValidPhone = (raw = '') => /^3\d{9}$/.test(phoneDigits(raw))
 
 export const uid = (prefix = '') => prefix + Math.random().toString(36).slice(2, 8)
 

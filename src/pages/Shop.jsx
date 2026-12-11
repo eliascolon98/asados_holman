@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useStore } from '../lib/store'
 import { loadLastOrder, useCart } from '../lib/cart'
@@ -48,6 +48,9 @@ export default function Shop() {
     if (list.length < lastOrder.items.length) toast('Algunos platos no están hoy, los quitamos', { icon: 'ℹ️' })
   }
 
+  // Estable: las tarjetas del menú están memorizadas y no deben redibujarse por esto
+  const openProduct = useCallback((product) => setSheet({ product }), [])
+
   const editItem = (it) => {
     const product = products.find((p) => p.id === it.productId)
     if (!product) return
@@ -71,7 +74,7 @@ export default function Shop() {
       <main>
         <Hero lastOrder={lastOrder} onRepeat={repeat} onExplore={() => document.getElementById('menu')?.scrollIntoView({ behavior: 'smooth' })} />
         <Promises />
-        <Menu status={status} onOpen={(product) => setSheet({ product })} />
+        <Menu status={status} onOpen={openProduct} />
       </main>
 
       <footer className="site-footer">

@@ -2641,3 +2641,28 @@
   line-height: 1;
   vertical-align: 1px;
 }
+
+/* Categorías en el celular: emoji + nombre en una línea, tipo y botones debajo
+   (antes el nombre quedaba de 35 px y no se leía) */
+@media (max-width: 639px) {
+  .cat-row {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .cat-row .cat-name-input {
+    flex: 1 1 calc(100% - 66px);
+  }
+
+  .cat-row .a-row-actions {
+    margin-left: auto;
+  }
+}
+
+/* Selectores en el celular: más compactos para que no se corte la última opción */
+@media (max-width: 480px) {
+  .segmented button {
+    padding: 8px 10px;
+    font-size: 0.82rem;
+  }
+}

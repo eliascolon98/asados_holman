@@ -2,6 +2,7 @@
 // Con Supabase se guardan en la tabla `pedidos` (los clientes solo pueden
 // agregar; solo los admins los leen). Sin Supabase, quedan en este navegador.
 import { CLOUD, getSupabase, headers, SUPABASE_URL } from './supabase'
+import { phoneDigits } from './format'
 
 const LOCAL_KEY = 'almuerzos:orders'
 const LOCAL_MAX = 300
@@ -20,7 +21,7 @@ export function orderRecord({ id, items, customer, order, totals, gameCode, coup
   return {
     code: id,
     customer_name: customer.name.trim().slice(0, 80),
-    customer_phone: customer.phone.replace(/\D/g, '').slice(0, 20),
+    customer_phone: phoneDigits(customer.phone),
     mode: delivery ? 'delivery' : 'pickup',
     payment: order.payment,
     address: delivery ? [customer.address, customer.barrio].map((x) => x?.trim()).filter(Boolean).join(' — ').slice(0, 240) : null,

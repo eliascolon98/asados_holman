@@ -265,7 +265,8 @@ img {
   color: var(--ink-3);
 }
 
-input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+/* :where() deja esta regla sin peso: así ganan el borde rojo de error y el de foco */
+input:where(:not([type='checkbox'], [type='radio'], [type='color'], [type='range'])),
 textarea,
 select {
   width: 100%;

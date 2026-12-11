@@ -820,8 +820,7 @@
 .badge {
   padding: 4px 8px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 92%);
-  backdrop-filter: blur(6px);
+  background: rgb(255 255 255 / 94%); /* sin desenfoque: con fondo casi opaco no se nota y pesa al hacer scroll */
   font-size: 0.7rem;
   font-weight: 700;
   box-shadow: var(--shadow-sm);
@@ -2534,4 +2533,20 @@
 .ticket-logo > svg {
   width: 100%;
   height: 100%;
+}
+
+
+/* Celulares: el desenfoque del encabezado y la barra de categorías se recalcula en cada
+   cuadro del scroll y traba los Android de gama baja. Fondo sólido. */
+@media (hover: none) and (pointer: coarse) {
+  .site-header,
+  .cat-bar {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .site-header,
+  .cat-bar {
+    background: var(--bg);
+  }
 }

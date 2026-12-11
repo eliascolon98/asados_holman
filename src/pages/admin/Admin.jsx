@@ -33,7 +33,7 @@ import { waLink } from '../../lib/whatsapp'
 import { BADGES } from '../../data/defaultData'
 import { FoodImage, WhatsAppIcon } from '../../components/ui'
 import { StatusPill } from '../../components/Header'
-import ProductEditor, { blankProduct } from './ProductEditor'
+import ProductEditor, { blankProduct, hasPrice } from './ProductEditor'
 import OrdersSection from './Orders'
 import CampaignSection from './Campaign'
 import { useOrderAlerts } from './useOrderAlerts'
@@ -336,6 +336,11 @@ function MenuSection({ onEdit, confirm }) {
                         className="switch"
                         checked={p.available}
                         onChange={(e) => {
+                          // Sin precio se vendería en $0: primero hay que ponérselo
+                          if (e.target.checked && !hasPrice(p)) {
+                            toast(`Ponle precio a ${p.name} para activarlo`, { icon: '💲' })
+                            return onEdit({ ...p, available: true })
+                          }
                           dispatch({ type: 'patchProduct', id: p.id, patch: { available: e.target.checked } })
                           toast(e.target.checked ? `${p.name} disponible` : `${p.name} agotado`, { icon: e.target.checked ? '🟢' : '⛔' })
                         }}
@@ -660,7 +665,7 @@ function ScheduleSection() {
             value={config.storeMode}
             onChange={(storeMode) => updateConfig({ storeMode })}
             options={[
-              { value: 'auto', label: '⏱️ Automático' },
+              { value: 'auto', label: '⏱️ Auto' },
               { value: 'open', label: '🟢 Abierto' },
               { value: 'closed', label: '🔴 Cerrado' },
             ]}

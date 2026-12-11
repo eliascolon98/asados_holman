@@ -37,6 +37,9 @@ const fromTemplate = (t) => ({
   }),
 })
 
+/** ¿Se puede cobrar? Precio base o alguna opción con precio (p. ej. tamaños). */
+export const hasPrice = (p) => Number(p.price) > 0 || (p.optionGroups || []).some((g) => g.options.some((o) => Number(o.price) > 0))
+
 const blankGroup = () => ({ id: uid('g-'), name: '', type: 'single', required: true, max: 1, options: [{ id: uid('o-'), name: '', price: 0 }] })
 
 export const blankProduct = (categoryId) => ({
@@ -189,6 +192,7 @@ export default function ProductEditor({ initial, onClose, onDelete }) {
     const e = {}
     if (!p.name.trim()) e.name = 'Ponle un nombre'
     if (!p.categoryId) e.categoryId = 'Elige una categoría'
+    if (p.available && !hasPrice(p)) e.price = 'Ponle precio para poder venderlo (o márcalo agotado)'
     p.optionGroups.forEach((g) => {
       if (!g.name.trim()) e[g.id] = 'El grupo necesita un nombre'
       else if (!g.options.some((o) => o.name.trim())) e[g.id] = 'Agrega al menos una opción'
@@ -248,7 +252,7 @@ export default function ProductEditor({ initial, onClose, onDelete }) {
             <textarea rows={2} maxLength={160} value={p.description} onChange={(e) => set({ description: e.target.value })} placeholder="¿Qué trae? ¿Por qué es irresistible?" />
           </AField>
           <div className="a-grid-2">
-            <AField label="Precio base">
+            <AField label="Precio base" error={errors.price}>
               <MoneyInput value={p.price} onChange={(price) => set({ price })} />
             </AField>
             <AField label="Categoría" error={errors.categoryId}>

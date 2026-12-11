@@ -8,6 +8,9 @@ const CUSTOMER_KEY = 'almuerzos:customer'
 const LAST_KEY = 'almuerzos:last-order'
 
 const CartCtx = createContext(null)
+// Acciones del carrito (agregar, cambiar cantidad): nunca cambian, así las tarjetas
+// del menú no se vuelven a dibujar todas cada vez que alguien toca "+".
+const CartActionsCtx = createContext(null)
 
 const read = (k, fallback) => {
   try {
@@ -110,15 +113,18 @@ export function CartProvider({ children }) {
 
   useEffect(() => write(CART_KEY, raw), [raw])
 
-  // Si el admin elimina o agota un plato, sale del carrito
-  const items = useMemo(
-    () =>
-      raw.filter((it) => {
-        const p = products.find((x) => x.id === it.productId)
-        return p && availableToday(p)
-      }),
-    [raw, products],
-  )
+  // Si el admin elimina o agota un plato, sale del carrito. Y el precio, el nombre y
+  // las opciones se toman siempre del menú actual: el carrito queda guardado en el
+  // celular y no puede cobrar el precio de ayer.
+  const items = useMemo(() => {
+    const byId = new Map(products.map((p) => [p.id, p]))
+    return raw.flatMap((it) => {
+      const p = byId.get(it.productId)
+      if (!p || !availableToday(p)) return []
+      const { lines, unitPrice } = resolveSelections(p, it.sel)
+      return [{ ...it, name: p.name, image: p.image, emoji: p.emoji, lines, unitPrice }]
+    })
+  }, [raw, products])
 
   const add = useCallback((product, sel = {}, qty = 1, note = '') => {
     const item = buildItem(product, sel, qty, note)
@@ -148,7 +154,14 @@ export function CartProvider({ children }) {
     }
   }, [items, bump, add])
 
-  return <CartCtx.Provider value={value}>{children}</CartCtx.Provider>
+  const actions = useMemo(() => ({ add, setQty: (key, qty) => dispatch({ type: 'qty', key, qty }) }), [add])
+
+  return (
+    <CartActionsCtx.Provider value={actions}>
+      <CartCtx.Provider value={value}>{children}</CartCtx.Provider>
+    </CartActionsCtx.Provider>
+  )
 }
 
 export const useCart = () => useContext(CartCtx)
+export const useCartActions = () => useContext(CartActionsCtx)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowLeft,
@@ -20,7 +20,7 @@ import { useStore } from '../lib/store'
 import { forgetCustomer, loadCustomer, saveCustomer, saveLastOrder, useCart } from '../lib/cart'
 import { useToast } from '../lib/toast'
 import { useEscape, useLockBody, useMediaQuery } from '../lib/hooks'
-import { formatPhone, isValidPhone, money, prettyTime, vibrate } from '../lib/format'
+import { formatPhone, isValidPhone, money, phoneDigits, prettyTime, vibrate } from '../lib/format'
 import { buildOrderMessage, computeTotals, newOrderId, PAYMENT_LABELS, waLink } from '../lib/whatsapp'
 import { logOrder, orderRecord } from '../lib/orders'
 import { discountFor, forgetCoupon, loadCoupon, maxPct } from '../lib/coupon'
@@ -227,10 +227,15 @@ export default function Checkout({ status, onClose, onDone }) {
   const gameUrl = gameOn ? `${window.location.origin}${window.location.pathname}${gamePath}` : ''
   const message = buildOrderMessage({ id, config, items: cart.items, customer, order, totals, coupon: applied, gameUrl, gameCode: prettyCode(gameCode) })
 
+  // Un solo envío: mientras la hoja se cierra el botón sigue en pantalla, y un segundo
+  // toque abría otro WhatsApp y registraba un pedido vacío.
+  const sent = useRef(false)
   const send = () => {
+    if (sent.current || !cart.items.length) return
     if (!validate(0)) return setStep([0, -1])
     if (!validate(1)) return setStep([1, -1])
     if (!canSend) return
+    sent.current = true
     const url = waLink(config.whatsapp, message)
     if (remember) saveCustomer({ ...customer, mode: order.mode, payment: order.payment })
     else forgetCustomer()
@@ -334,7 +339,7 @@ export default function Checkout({ status, onClose, onDone }) {
                         <span>🇨🇴 +57</span>
                         <input
                           value={formatPhone(customer.phone)}
-                          onChange={(e) => setC('phone')({ target: { value: e.target.value.replace(/\D/g, '').slice(0, 10) } })}
+                          onChange={(e) => setC('phone')({ target: { value: phoneDigits(e.target.value) } })}
                           placeholder="300 123 4567"
                           type="tel"
                           inputMode="numeric"

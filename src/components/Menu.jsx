@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { Plus, Search, X } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { itemKey, useCart } from '../lib/cart'
+import { itemKey, useCart, useCartActions } from '../lib/cart'
 import { useToast } from '../lib/toast'
 import { flyToCart } from '../lib/fly'
 import { availableToday, daysLabel, money, vibrate } from '../lib/format'
@@ -15,17 +15,16 @@ const normalize = (s = '') =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
 
-export function ProductCard({ product, onOpen, index = 0 }) {
-  const { add, qtyOf, items, setQty } = useCart()
+// memo: la tarjeta solo se vuelve a dibujar si cambia su plato o su cantidad en el carrito
+export const ProductCard = memo(function ProductCard({ product, onOpen, index = 0, total = 0, plainQty = 0 }) {
+  const { add, setQty } = useCartActions()
   const { imageFor } = useStore()
   const img = imageFor(product)
   const { toast } = useToast()
   const imgRef = useRef(null)
   const canOrder = availableToday(product)
   const simple = !product.optionGroups?.length
-  const total = qtyOf(product.id)
   const plainKey = itemKey(product.id, {}, '')
-  const plain = items.find((i) => i.key === plainKey)
   const restriction = !product.available ? 'Agotado' : !canOrder ? daysLabel(product.days) : ''
 
   const quickAdd = (e) => {
@@ -40,7 +39,6 @@ export function ProductCard({ product, onOpen, index = 0 }) {
 
   return (
     <motion.article
-      layout
       className={`product-card ${!canOrder ? 'is-disabled' : ''} ${total ? 'in-cart' : ''}`}
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
@@ -86,12 +84,13 @@ export function ProductCard({ product, onOpen, index = 0 }) {
         <p className="product-desc">{product.description}</p>
         <div className="product-foot">
           <span className="product-price">
-            {money(product.price)}
+            {/* Un plato agotado sin precio no muestra "$0" */}
+            {product.price > 0 || canOrder ? money(product.price) : ''}
             {!simple && <small>Personalizable</small>}
           </span>
           {canOrder &&
-            (simple && plain ? (
-              <QtyStepper value={plain.qty} onChange={(q) => setQty(plainKey, q)} size="sm" />
+            (simple && plainQty ? (
+              <QtyStepper value={plainQty} onChange={(q) => setQty(plainKey, q)} size="sm" />
             ) : (
               <motion.button
                 className="add-btn"
@@ -107,7 +106,7 @@ export function ProductCard({ product, onOpen, index = 0 }) {
       </div>
     </motion.article>
   )
-}
+})
 
 function CategoryTabs({ categories, active, onSelect, query, setQuery }) {
   const scroller = useRef(null)
@@ -189,6 +188,17 @@ function CategoryTabs({ categories, active, onSelect, query, setQuery }) {
 
 export default function Menu({ onOpen, status }) {
   const { categories, products, config } = useStore()
+  const { items } = useCart()
+  // Cantidad de cada plato en el carrito (total y "sin opciones") para las tarjetas
+  const qty = useMemo(() => {
+    const total = {}
+    const plain = {}
+    for (const it of items) {
+      total[it.productId] = (total[it.productId] || 0) + it.qty
+      if (it.key === itemKey(it.productId, {}, '')) plain[it.productId] = it.qty
+    }
+    return { total, plain }
+  }, [items])
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(categories[0]?.id)
   const lock = useRef(false)
@@ -237,9 +247,10 @@ export default function Menu({ onOpen, status }) {
         <AnimatePresence>
           {!status.open && (
             <motion.div className="closed-banner" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-              <span className="closed-emoji">😴</span>
+              {/* De mañana, antes de abrir, no decimos "ya cerramos por hoy" */}
+              <span className="closed-emoji">{status.laterToday ? '☀️' : '😴'}</span>
               <div>
-                <strong>{config.closedMessage || 'Estamos cerrados por ahora'}</strong>
+                <strong>{status.laterToday ? 'Todavía no abrimos la cocina' : config.closedMessage || 'Estamos cerrados por ahora'}</strong>
                 <p>
                   {status.detail}.{' '}
                   {config.allowOrdersWhenClosed
@@ -262,7 +273,7 @@ export default function Menu({ onOpen, status }) {
             {results.length ? (
               <div className="product-grid">
                 {results.map((p, i) => (
-                  <ProductCard key={p.id} product={p} onOpen={onOpen} index={i} />
+                  <ProductCard key={p.id} product={p} onOpen={onOpen} index={i} total={qty.total[p.id]} plainQty={qty.plain[p.id]} />
                 ))}
               </div>
             ) : (
@@ -285,7 +296,7 @@ export default function Menu({ onOpen, status }) {
                 </div>
                 <div className="product-grid">
                   {list.map((p, i) => (
-                    <ProductCard key={p.id} product={p} onOpen={onOpen} index={i} />
+                    <ProductCard key={p.id} product={p} onOpen={onOpen} index={i} total={qty.total[p.id]} plainQty={qty.plain[p.id]} />
                   ))}
                 </div>
               </div>
