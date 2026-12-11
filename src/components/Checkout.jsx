@@ -26,6 +26,7 @@ import { logOrder, orderRecord } from '../lib/orders'
 import { discountFor, forgetCoupon, loadCoupon, maxPct } from '../lib/coupon'
 import { couponCheck, couponSpend, newGameCode, prettyCode } from '../lib/game-api'
 import { Backdrop, FoodImage, RollingNumber, WhatsAppIcon } from './ui'
+import { BrandLogo } from './Logo'
 
 const STEPS = ['Entrega', 'Pago', 'Confirmar']
 const PAY_ICONS = { cash: Banknote, nequi: Smartphone, daviplata: Smartphone, transfer: Landmark }
@@ -513,7 +514,7 @@ export default function Checkout({ status, onClose, onDone }) {
                   <h3 className="step-title">Revisa y envía 🚀</h3>
                   <div className="ticket">
                     <div className="ticket-head">
-                      <span className="ticket-logo">{config.logoEmoji}</span>
+                      <span className="ticket-logo"><BrandLogo /></span>
                       <div>
                         <strong>{config.name}</strong>
                         <small>Pedido #{id}</small>

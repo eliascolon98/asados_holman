@@ -6,6 +6,7 @@ import qrcode from 'qrcode-generator'
 import { fullUrl, sized } from './images'
 import { isDrinkCategory } from './store'
 
+export const LOGO_SRC = '/logo.svg'
 export const POST_W = 1080
 export const POST_H = 1920
 
@@ -375,7 +376,7 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.roundRect(x, y, w, h, r)
 }
 
-function drawWood(ctx, W, H) {
+export function drawWood(ctx, W, H) {
   const g = ctx.createLinearGradient(0, 0, W, H)
   g.addColorStop(0, '#523221')
   g.addColorStop(0.5, '#3b2416')
@@ -416,10 +417,11 @@ function drawWood(ctx, W, H) {
   ctx.fillRect(0, 0, W, H)
 }
 
-function brandSign(ctx, W, y, name, emoji) {
+function brandSign(ctx, W, y, name, emoji, logo) {
   ctx.font = `800 64px ${DISPLAY}`
   const tw = ctx.measureText(name).width
-  const w = Math.min(W - 100, tw + 200)
+  const pad = logo ? 176 : 130 // espacio del logo (o emoji) antes del nombre
+  const w = Math.min(W - 100, tw + pad + 70)
   const h = 128
   const x = (W - w) / 2
   ctx.save()
@@ -439,14 +441,24 @@ function brandSign(ctx, W, y, name, emoji) {
   ctx.stroke()
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'left'
-  ctx.font = `60px ${EMOJI}`
-  ctx.fillText(emoji, x + 46, y + h / 2 + 4)
+  if (logo) {
+    // El logo del Fogón asoma un poco por fuera del letrero, como un sello
+    ctx.save()
+    ctx.shadowColor = 'rgb(0 0 0 / 40%)'
+    ctx.shadowBlur = 16
+    ctx.shadowOffsetY = 6
+    ctx.drawImage(logo, x + 14, y - 8, h + 16, h + 16)
+    ctx.restore()
+  } else {
+    ctx.font = `60px ${EMOJI}`
+    ctx.fillText(emoji, x + 46, y + h / 2 + 4)
+  }
   ctx.font = `800 64px ${DISPLAY}`
   ctx.lineWidth = 8
   ctx.strokeStyle = '#2a180d'
   ctx.lineJoin = 'round'
-  const tx = x + 130
-  const fit = Math.min(1, (w - 170) / tw)
+  const tx = x + pad
+  const fit = Math.min(1, (w - pad - 40) / tw)
   ctx.save()
   ctx.translate(tx, y + h / 2 + 2)
   ctx.scale(fit, 1)
@@ -951,7 +963,8 @@ export async function renderPost(store, template, { product, scale = 1, extra } 
   const img = await loadImage(photoSrc)
 
   drawWood(ctx, W, H)
-  const top = 90 + brandSign(ctx, W, 90, store.config.name, store.config.logoEmoji || '🔥') + 56
+  const logo = store.config.logoStyle !== 'emoji' ? await loadImage(LOGO_SRC) : null
+  const top = 90 + brandSign(ctx, W, 90, store.config.name, store.config.logoEmoji || '🔥', logo) + 56
   const bottom = H - FOOTER_H - 50
 
   const blocks = [ribbonBlock(ctx, W, spec.ribbon)]

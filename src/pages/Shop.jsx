@@ -14,6 +14,7 @@ import { CartBar, CartDrawer } from '../components/Cart'
 import Checkout from '../components/Checkout'
 import Success from '../components/Success'
 import { WhatsAppIcon } from '../components/ui'
+import { BrandLogo } from '../components/Logo'
 
 function useStatus(config) {
   const [status, setStatus] = useState(() => getStoreStatus(config))
@@ -89,7 +90,7 @@ export default function Shop() {
         <div className="container footer-grid">
           <div>
             <div className="brand">
-              <span className="brand-logo">{config.logoEmoji}</span>
+              <span className="brand-logo"><BrandLogo /></span>
               <span className="brand-name">{config.name}</span>
             </div>
             <p className="footer-slogan">Del fogón a tu mesa · ¡Buen provecho!</p>

@@ -6,6 +6,7 @@ import { useCart } from '../lib/cart'
 import { useScrolled } from '../lib/hooks'
 import { money } from '../lib/format'
 import { RollingNumber } from './ui'
+import { BrandLogo } from './Logo'
 
 export function StatusPill({ status, compact = false }) {
   return (
@@ -62,7 +63,7 @@ export default function Header({ status, onCart }) {
       <div className="container header-inner">
         <a href="#top" className="brand" onClick={(e) => (e.preventDefault(), window.scrollTo({ top: 0, behavior: 'smooth' }))}>
           <motion.span className="brand-logo" whileHover={{ rotate: [0, -12, 10, 0] }} transition={{ duration: 0.5 }}>
-            {config.logoEmoji}
+            <BrandLogo />
           </motion.span>
           <span className="brand-text">
             <span className="brand-name">{config.name}</span>

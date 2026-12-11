@@ -40,6 +40,8 @@ import { useOrderAlerts } from './useOrderAlerts'
 import { useAdminHomescreen } from '../../lib/homescreen'
 import '../../styles/admin.css'
 import { AField, Card, Confirm, ImageInput, MoneyInput, Segmented, Toggle } from './kit'
+import { BrandLogo } from '../../components/Logo'
+import LogoCard from './LogoCard'
 
 const SESSION_KEY = 'almuerzos:admin'
 
@@ -92,7 +94,7 @@ function PinGate({ onOk }) {
   return (
     <div className="pin-page">
       <motion.div className="pin-card" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
-        <span className="pin-logo">{config.logoEmoji}</span>
+        <span className="pin-logo"><BrandLogo /></span>
         <h1>{config.name}</h1>
         <p>
           <Lock size={14} /> Ingresa tu PIN de administrador
@@ -178,7 +180,7 @@ function CloudLogin({ auth }) {
   return (
     <div className="pin-page">
       <motion.div ref={scope} className="pin-card login-card" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
-        <span className="pin-logo">{config.logoEmoji}</span>
+        <span className="pin-logo"><BrandLogo /></span>
         <h1>{config.name}</h1>
         {auth.status === 'loading' ? (
           <p>
@@ -704,7 +706,6 @@ function ScheduleSection() {
 
 /* ---------------- Marca ---------------- */
 const SWATCHES = ['#E4572E', '#D62839', '#F2994A', '#2F9E44', '#0F766E', '#2563EB', '#7C3AED', '#1E1B18']
-const LOGOS = ['🍲', '🍛', '🥘', '🍗', '🥩', '🍱', '🌮', '🥗', '👩‍🍳', '🔥']
 
 function BrandSection() {
   const { config, updateConfig } = useStore()
@@ -724,7 +725,7 @@ function BrandSection() {
           </label>
         </div>
         <div className="brand-preview">
-          <span className="brand-logo">{config.logoEmoji}</span>
+          <span className="brand-logo"><BrandLogo /></span>
           <div>
             <strong>
               ¿Qué <span style={{ color: 'var(--brand)' }}>almorzamos</span> hoy?
@@ -735,16 +736,7 @@ function BrandSection() {
         </div>
       </Card>
 
-      <Card title="Logo" subtitle="Un emoji que represente tu cocina">
-        <div className="chips">
-          {LOGOS.map((l) => (
-            <button key={l} className={`chip logo-chip ${config.logoEmoji === l ? 'is-on' : ''}`} onClick={() => updateConfig({ logoEmoji: l })}>
-              {l}
-            </button>
-          ))}
-          <input className="cat-emoji-input" value={config.logoEmoji} maxLength={4} onChange={(e) => updateConfig({ logoEmoji: e.target.value })} aria-label="Emoji personalizado" />
-        </div>
-      </Card>
+      <LogoCard />
 
       <Card title="Foto principal" subtitle="El plato que gira en la portada. Mejor una foto cenital (desde arriba).">
         <div className="hero-admin">
@@ -983,7 +975,7 @@ export default function Admin() {
     <div className="admin">
       <aside className="a-side">
         <div className="a-brand">
-          <span className="brand-logo">{config.logoEmoji}</span>
+          <span className="brand-logo"><BrandLogo /></span>
           <div>
             <strong>{config.name}</strong>
             <small>Panel de administración</small>
