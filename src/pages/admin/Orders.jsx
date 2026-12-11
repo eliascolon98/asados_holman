@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Ban, Bell, Bike, Check, ChevronDown, MessageCircle, RefreshCw, RotateCcw, Store, Trash2, TrendingDown, TrendingUp } from 'lucide-react'
 import { gameInfo, prettyCode } from '../../lib/game-api'
-import { deleteOrder, fetchOrders, isActive, nextStep, setOrderStatus, statusLabel } from '../../lib/orders'
+import { deleteOrder, fetchOrders, isActive, nextStep, pendingSince, setOrderStatus, statusLabel } from '../../lib/orders'
 import { askNotify, chime, notifySupported, wakeSupported } from '../../lib/alerts'
 import { CLOUD } from '../../lib/supabase'
 import { useStore } from '../../lib/store'
@@ -372,6 +372,7 @@ export default function OrdersSection({ confirm, alerts }) {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
   const [shown, setShown] = useState(20)
+  const [view, setView] = useState('list') // Pedidos | Estadísticas | Avisos
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -444,6 +445,17 @@ export default function OrdersSection({ confirm, alerts }) {
     }
   }, [orders, range])
 
+  // Pedidos sin atender de antes del período elegido (p. ej. de anoche viendo "Hoy").
+  // Son los que mantienen el aviso y la campanita: deben verse aunque no sean de hoy.
+  const overdue = useMemo(() => {
+    const start = daysAgo(RANGES[range].days - 1)
+    const since = pendingSince()
+    return (orders || []).filter((o) => {
+      const d = new Date(o.created_at)
+      return (o.status || 'nuevo') === 'nuevo' && d >= since && d < start
+    })
+  }, [orders, range])
+
   const counts = Object.fromEntries(FILTERS.map((f) => [f.id, current.filter(f.test).length]))
   const visible = current.filter(FILTERS.find((f) => f.id === filter).test)
   const active = current.filter(isActive)
@@ -482,7 +494,33 @@ export default function OrdersSection({ confirm, alerts }) {
       </div>
     )
 
-  return (
+  const pendingNow = counts.nuevo + overdue.length
+
+  const tabs = (
+    <div className="campaign-tabs orders-tabs">
+      <Segmented
+        id="orders-view"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'list', label: <>Pedidos{pendingNow > 0 && <b className="seg-badge">{pendingNow}</b>}</> },
+          { value: 'stats', label: 'Estadísticas' },
+          { value: 'alerts', label: 'Avisos' },
+        ]}
+      />
+    </div>
+  )
+
+  if (view === 'alerts')
+    return (
+      <>
+        {tabs}
+        {alerts && CLOUD && <PushCard />}
+        {alerts && <AlertsCard alerts={alerts} />}
+      </>
+    )
+
+  const toolbar = (
     <>
       <div className="orders-toolbar">
         <Segmented id="orders-range" value={range} onChange={(r) => (setRange(r), setShown(20))} options={Object.entries(RANGES).map(([value, r]) => ({ value, label: r.label }))} />
@@ -490,73 +528,96 @@ export default function OrdersSection({ confirm, alerts }) {
           <RefreshCw size={16} className={loading ? 'spin' : ''} /> <span>Actualizar</span>
         </button>
       </div>
-
       {error === 'failed' && <div className="a-notice is-error">No pudimos cargar los pedidos. Revisa tu conexión y toca Actualizar.</div>}
+    </>
+  )
 
-      <div className="stats stats-4">
-        <div className="stat">
-          <small>Pedidos</small>
-          <strong>{orders ? now.count : '…'}</strong>
-          {orders && <Trend now={now.count} before={before.count} vs={vs} />}
-        </div>
-        <div className="stat">
-          <small>Ventas estimadas</small>
-          <strong className="stat-money">{orders ? money(now.sales) : '…'}</strong>
-          {orders && <Trend now={now.sales} before={before.sales} vs={vs} />}
-        </div>
-        <div className="stat">
-          <small>Ticket promedio</small>
-          <strong className="stat-money">{orders ? money(now.avg) : '…'}</strong>
-          <span>por pedido</span>
-        </div>
-        <div className="stat">
-          <small>Domicilio / Recoger</small>
-          <strong>
-            {orders ? now.delivery : '…'}
-            <em> / {orders ? now.count - now.delivery : '…'}</em>
-          </strong>
-          <span>{now.count ? `${Math.round((now.delivery / now.count) * 100)}% a domicilio` : 'Sin pedidos aún'}</span>
-        </div>
-      </div>
-
-      <Card title={range === 'today' ? 'Pedidos por hora' : 'Pedidos por día'}>{orders ? <Chart list={active} range={range} /> : <div className="chart-skel" />}</Card>
-
-      <div className="orders-grid">
-        <Card title="Lo más pedido">
-          <TopDishes list={active} />
-        </Card>
-
-        <Card title="Pedidos" subtitle={`${current.length} en ${range === 'today' ? 'el día' : `los últimos ${RANGES[range].days} días`}`}>
-          <div className="chips order-filters">
-            {FILTERS.map((f) => (
-              <button key={f.id} className={`chip ${filter === f.id ? 'is-on' : ''} ${f.id === 'nuevo' && counts.nuevo ? 'has-new' : ''}`} onClick={() => (setFilter(f.id), setShown(20))}>
-                {f.label} <b>{counts[f.id]}</b>
-              </button>
-            ))}
+  if (view === 'stats')
+    return (
+      <>
+        {tabs}
+        {toolbar}
+        <div className="stats stats-4">
+          <div className="stat">
+            <small>Pedidos</small>
+            <strong>{orders ? now.count : '…'}</strong>
+            {orders && <Trend now={now.count} before={before.count} vs={vs} />}
           </div>
-          {orders && !visible.length ? (
-            <p className="a-empty">
-              {current.length
-                ? 'No hay pedidos con este estado.'
-                : `Todavía no hay pedidos ${range === 'today' ? 'hoy' : 'en este período'}. Aparecerán aquí apenas un cliente toque “Enviar a WhatsApp”.`}
-            </p>
-          ) : (
-            <ul className="order-list">
-              {visible.slice(0, shown).map((o) => (
-                <OrderRow key={o.id} o={o} onStatus={changeStatus} onDelete={remove} />
-              ))}
-            </ul>
-          )}
-          {visible.length > shown && (
-            <button className="btn btn-ghost btn-block" onClick={() => setShown((n) => n + 30)}>
-              Ver más ({visible.length - shown})
-            </button>
-          )}
-        </Card>
-      </div>
+          <div className="stat">
+            <small>Ventas estimadas</small>
+            <strong className="stat-money">{orders ? money(now.sales) : '…'}</strong>
+            {orders && <Trend now={now.sales} before={before.sales} vs={vs} />}
+          </div>
+          <div className="stat">
+            <small>Ticket promedio</small>
+            <strong className="stat-money">{orders ? money(now.avg) : '…'}</strong>
+            <span>por pedido</span>
+          </div>
+          <div className="stat">
+            <small>Domicilio / Recoger</small>
+            <strong>
+              {orders ? now.delivery : '…'}
+              <em> / {orders ? now.count - now.delivery : '…'}</em>
+            </strong>
+            <span>{now.count ? `${Math.round((now.delivery / now.count) * 100)}% a domicilio` : 'Sin pedidos aún'}</span>
+          </div>
+        </div>
 
-      {alerts && CLOUD && <PushCard />}
-      {alerts && <AlertsCard alerts={alerts} />}
+        <div className="orders-grid">
+          <Card title={range === 'today' ? 'Pedidos por hora' : 'Pedidos por día'}>{orders ? <Chart list={active} range={range} /> : <div className="chart-skel" />}</Card>
+          <Card title="Lo más pedido">
+            <TopDishes list={active} />
+          </Card>
+        </div>
+      </>
+    )
+
+  return (
+    <>
+      {tabs}
+      {toolbar}
+
+      {overdue.length > 0 && (
+        <Card
+          className="orders-overdue"
+          title={`🔔 ${overdue.length === 1 ? '1 pedido' : `${overdue.length} pedidos`} sin atender de días anteriores`}
+          subtitle="Por estos suena el aviso. Márcalos como entregados o cancélalos para que dejen de sonar."
+        >
+          <ul className="order-list">
+            {overdue.map((o) => (
+              <OrderRow key={o.id} o={o} onStatus={changeStatus} onDelete={remove} />
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <Card title="Pedidos" subtitle={`${current.length} en ${range === 'today' ? 'el día' : `los últimos ${RANGES[range].days} días`}`}>
+        <div className="chips order-filters">
+          {FILTERS.map((f) => (
+            <button key={f.id} className={`chip ${filter === f.id ? 'is-on' : ''} ${f.id === 'nuevo' && counts.nuevo ? 'has-new' : ''}`} onClick={() => (setFilter(f.id), setShown(20))}>
+              {f.label} <b>{counts[f.id]}</b>
+            </button>
+          ))}
+        </div>
+        {orders && !visible.length ? (
+          <p className="a-empty">
+            {current.length
+              ? 'No hay pedidos con este estado.'
+              : `Todavía no hay pedidos ${range === 'today' ? 'hoy' : 'en este período'}. Aparecerán aquí apenas un cliente toque “Enviar a WhatsApp”.`}
+          </p>
+        ) : (
+          <ul className="order-list">
+            {visible.slice(0, shown).map((o) => (
+              <OrderRow key={o.id} o={o} onStatus={changeStatus} onDelete={remove} />
+            ))}
+          </ul>
+        )}
+        {visible.length > shown && (
+          <button className="btn btn-ghost btn-block" onClick={() => setShown((n) => n + 30)}>
+            Ver más ({visible.length - shown})
+          </button>
+        )}
+      </Card>
 
       <p className="orders-foot">
         Se registra un pedido cada vez que un cliente toca “Enviar a WhatsApp”. Si no llegó el mensaje al chat, cancélalo o bórralo para que no cuente en las ventas.

@@ -117,8 +117,11 @@ export async function setOrderStatus(id, status) {
 }
 
 /** Pedidos nuevos sin atender (últimas 48 h). */
+/** Desde cuándo cuenta un pedido "sin atender" (aviso, campanita y contador): últimas 48 h. */
+export const pendingSince = () => new Date(Date.now() - 2 * 86400000)
+
 export async function countPending() {
-  const since = new Date(Date.now() - 2 * 86400000)
+  const since = pendingSince()
   if (!CLOUD) return readLocal().filter((o) => (o.status || 'nuevo') === 'nuevo' && new Date(o.created_at) >= since).length
   const sb = await getSupabase()
   const { count, error } = await sb

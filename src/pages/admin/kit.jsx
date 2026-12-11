@@ -6,9 +6,9 @@ import { ImageUp, Link2, Loader2 } from 'lucide-react'
 import { money } from '../../lib/format'
 import { CLOUD, uploadPhoto } from '../../lib/supabase'
 
-export function Card({ title, subtitle, children, actions }) {
+export function Card({ title, subtitle, children, actions, className = '' }) {
   return (
-    <section className="a-card">
+    <section className={`a-card ${className}`}>
       {(title || actions) && (
         <header className="a-card-head">
           <div>

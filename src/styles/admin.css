@@ -2616,3 +2616,28 @@
 .logo-emojis {
   margin-top: 14px;
 }
+
+/* Pedidos sin atender de días anteriores (los que mantienen el aviso) */
+.orders-overdue {
+  border: 2px solid var(--brand);
+  background: color-mix(in oklab, var(--brand) 6%, var(--surface));
+}
+
+.orders-tabs .segmented {
+  width: min(100%, 440px);
+}
+
+.seg-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.72rem;
+  line-height: 1;
+  vertical-align: 1px;
+}
