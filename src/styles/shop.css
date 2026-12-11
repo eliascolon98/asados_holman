@@ -2232,6 +2232,14 @@
   margin-top: 18px;
 }
 
+.promos-row {
+  margin-top: 18px;
+}
+
+.promos-row + .remember-row {
+  margin-top: 10px;
+}
+
 /* =====================================================================
    Tema de la campaña "Del fogón a tu mesa": madera, rojo, mostaza y
    igual que los menús impresos de El Fogón.

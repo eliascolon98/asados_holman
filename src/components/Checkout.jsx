@@ -95,6 +95,8 @@ export default function Checkout({ status, onClose, onDone }) {
   const [remember, setRemember] = useState(() => !!saved)
   const firstMode = config.deliveryEnabled ? 'delivery' : 'pickup'
   const enabledPayments = Object.keys(PAYMENT_LABELS).filter((k) => config.payments?.[k])
+  // La casilla solo sale cuando la base ya tiene dónde guardarla (supabase/promos.sql)
+  const consentReady = !!config.campaign?.consentReady
 
   const [[step, dir], setStep] = useState([0, 1])
   const [customer, setCustomer] = useState({
@@ -104,6 +106,7 @@ export default function Checkout({ status, onClose, onDone }) {
     barrio: '',
     reference: '',
     location: '',
+    promos: false,
     ...saved,
   })
   const [order, setOrder] = useState({
@@ -121,7 +124,7 @@ export default function Checkout({ status, onClose, onDone }) {
     forgetCustomer()
     setSaved(null)
     setRemember(false)
-    setCustomer({ name: '', phone: '', address: '', barrio: '', reference: '', location: '' })
+    setCustomer({ name: '', phone: '', address: '', barrio: '', reference: '', location: '', promos: false })
     setGeo('idle')
     toast('Borramos tus datos de este celular', { icon: '🧹' })
   }
@@ -232,7 +235,7 @@ export default function Checkout({ status, onClose, onDone }) {
     else forgetCustomer()
     saveLastOrder({ items: cart.items, date: Date.now(), total: totals.total })
     window.open(url, '_blank', 'noopener')
-    logOrder(orderRecord({ id, items: cart.items, customer, order, totals, gameCode: gameOn ? gameCode : null, coupon: applied }))
+    logOrder(orderRecord({ id, items: cart.items, customer, order, totals, gameCode: gameOn ? gameCode : null, coupon: applied, consent: consentReady ? !!customer.promos : undefined }))
     if (applied) {
       couponSpend(applied.code, id)
       forgetCoupon()
@@ -383,6 +386,18 @@ export default function Checkout({ status, onClose, onDone }) {
                       </motion.div>
                     )}
                   </AnimatePresence>
+
+                  {consentReady && (
+                    <label className="switch-row promos-row">
+                      <span>
+                        <strong>Quiero recibir el menú y promociones por WhatsApp</strong>
+                        <small>
+                          Autorizo a {config.name} a escribirme a este número con su menú, recomendaciones y promociones. Puedo pedir que no me escriban más en cualquier momento.
+                        </small>
+                      </span>
+                      <input type="checkbox" className="switch" checked={!!customer.promos} onChange={(e) => setCustomer((c) => ({ ...c, promos: e.target.checked }))} />
+                    </label>
+                  )}
 
                   <label className="switch-row remember-row">
                     <span>

@@ -7,7 +7,7 @@ import { useStore } from '../../lib/store'
 import { useToast } from '../../lib/toast'
 import { money, formatPhone } from '../../lib/format'
 import { fetchOrders } from '../../lib/orders'
-import { analyze, buildMessage, markContacted, MESSAGE_KINDS, onDays, readContacted, SEGMENT_RULES, suggestedKind, toVCard } from '../../lib/insights'
+import { analyze, buildMessage, canMessage, markContacted, MESSAGE_KINDS, onDays, readContacted, readOptOut, SEGMENT_RULES, setOptOut, suggestedKind, toVCard } from '../../lib/insights'
 import { campaignLink, captionFor, TEMPLATES } from '../../lib/posts'
 import { waLink } from '../../lib/whatsapp'
 import { WhatsAppIcon } from '../../components/ui'
@@ -22,6 +22,7 @@ const RANGES = [
 
 const SEGMENTS = [
   { id: 'all', label: 'Todos' },
+  { id: 'consent', label: 'Aceptan mensajes', needsConsent: true },
   { id: 'today', label: 'Su favorito está hoy' },
   { id: 'weekday', label: 'Suele pedir hoy' },
   { id: 'due', label: 'Le toca pedir' },
@@ -130,7 +131,7 @@ function Stamps({ card }) {
 
 /* ---------------- Mensaje a un cliente ---------------- */
 
-function MessageSheet({ c, store, contactedAt, onSent, onClose }) {
+function MessageSheet({ c, store, contactedAt, allowed, consentReady, optedOut, onOptOut, onSent, onClose }) {
   const { config } = store
   const loyalty = config.campaign?.loyalty
   const kinds = MESSAGE_KINDS.filter((k) => !k.needsCard || c.card)
@@ -216,10 +217,34 @@ function MessageSheet({ c, store, contactedAt, onSent, onClose }) {
           )}
 
           <textarea className="msg-text" rows={6} value={text} onChange={(e) => setText(e.target.value)} />
-          <p className="msg-note">Se abre WhatsApp con el mensaje escrito: revísalo y toca enviar. Escríbele solo a clientes que acepten recibir mensajes.</p>
+
+          {!allowed && (
+            <div className="a-notice msg-blocked">
+              {optedOut
+                ? 'Este cliente pidió que no le escribamos más. Respeta su decisión: no le envíes promociones.'
+                : c.consent === false
+                  ? 'En su último pedido este cliente no aceptó recibir promociones.'
+                  : 'Este cliente todavía no ha autorizado mensajes. Cuando vuelva a pedir y marque la casilla, podrás escribirle.'}
+            </div>
+          )}
+          {allowed && (
+            <p className="msg-note">
+              Se abre WhatsApp con el mensaje escrito: revísalo y toca enviar.
+              {consentReady ? ' Este cliente aceptó recibir promociones en su último pedido.' : ' Escríbele solo a clientes que acepten recibir mensajes.'}
+            </p>
+          )}
+
+          <label className="switch-row optout-row">
+            <span>
+              <strong>Pidió que no le escribamos más</strong>
+              <small>Si te lo pide por WhatsApp, márcalo aquí y no saldrá para mensajes ni en Contactos.</small>
+            </span>
+            <input type="checkbox" className="switch" checked={optedOut} onChange={(e) => onOptOut(e.target.checked)} />
+          </label>
         </div>
 
         <div className="drawer-foot share-foot">
+          {allowed ? (
           <a
             className="btn btn-wa btn-block"
             href={waLink(c.phone, text)}
@@ -232,6 +257,11 @@ function MessageSheet({ c, store, contactedAt, onSent, onClose }) {
           >
             <WhatsAppIcon /> Abrir chat de {c.first || 'cliente'}
           </a>
+          ) : (
+            <button className="btn btn-wa btn-block" disabled>
+              <WhatsAppIcon /> Sin autorización para escribirle
+            </button>
+          )}
         </div>
       </motion.div>
     </div>
@@ -286,6 +316,10 @@ export default function CustomersSection({ onMakePiece }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(null)
   const [contacted, setContacted] = useState(readContacted)
+  const [optOut, setOptOutState] = useState(readOptOut)
+  const consentReady = !!store.config.campaign?.consentReady
+  const allowed = (c) => canMessage(c, { consentReady, optOut })
+  const inSeg = (c, id) => (id === 'consent' ? allowed(c) : inSegment(c, id))
   const listRef = useRef(null)
   const loyaltyOn = !!store.config.campaign?.loyalty?.enabled
 
@@ -307,11 +341,11 @@ export default function CustomersSection({ onMakePiece }) {
   }, [load])
 
   const data = useMemo(() => (orders ? analyze(orders, store, { days: Number(range) }) : null), [orders, store, range])
-  const segments = SEGMENTS.filter((s) => !s.needsCard || loyaltyOn)
+  const segments = SEGMENTS.filter((s) => (!s.needsCard || loyaltyOn) && (!s.needsConsent || consentReady))
   const q = fold(query.trim())
   const qDigits = query.replace(/\D/g, '')
   const list = data
-    ? data.customers.filter((c) => inSegment(c, segment) && (!q || fold(c.name).includes(q) || (qDigits.length >= 3 && c.phone.includes(qDigits))))
+    ? data.customers.filter((c) => inSeg(c, segment) && (!q || fold(c.name).includes(q) || (qDigits.length >= 3 && c.phone.includes(qDigits))))
     : []
   const pages = Math.max(1, Math.ceil(list.length / pageSize))
   const current = Math.min(page, pages - 1)
@@ -320,7 +354,9 @@ export default function CustomersSection({ onMakePiece }) {
     setPage(p)
     requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
-  const counts = useMemo(() => Object.fromEntries(SEGMENTS.map((s) => [s.id, data ? data.customers.filter((c) => inSegment(c, s.id)).length : 0])), [data])
+  const counts = Object.fromEntries(SEGMENTS.map((s) => [s.id, data ? data.customers.filter((c) => inSeg(c, s.id)).length : 0]))
+  // En "Para hacer hoy" solo cuentan los clientes a los que sí se les puede escribir
+  const ready = Object.fromEntries(SEGMENTS.map((s) => [s.id, data ? data.customers.filter((c) => allowed(c) && inSeg(c, s.id)).length : 0]))
   const topFood = data?.dishes.filter((d) => !d.isDrink).slice(0, 5) || []
   const best = topFood[0]
   const openCustomer = data?.customers.find((c) => c.key === open)
@@ -343,13 +379,16 @@ export default function CustomersSection({ onMakePiece }) {
   }
 
   const exportContacts = () => {
-    const blob = new Blob([toVCard(list, 'Fogón')], { type: 'text/vcard' })
+    const ok = list.filter(allowed)
+    if (!ok.length) return toast('Nadie en esta lista ha autorizado mensajes todavía', { tone: 'error' })
+    const blob = new Blob([toVCard(ok, 'Fogón')], { type: 'text/vcard' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = `clientes-fogon-${segLabel.toLowerCase().replace(/[^a-z0-9áéíóúñ]+/gi, '-')}.vcf`
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 2000)
-    toast(`${plural(list.length, 'contacto listo', 'contactos listos')} para guardar`, { icon: '📇' })
+    const left = list.length - ok.length
+    toast(`${plural(ok.length, 'contacto listo', 'contactos listos')} para guardar${left ? ` · ${left} sin autorización quedaron por fuera` : ''}`, { icon: '📇' })
   }
 
   const menuTemplate = TEMPLATES.find((t) => t.id === 'menu')
@@ -358,13 +397,13 @@ export default function CustomersSection({ onMakePiece }) {
   // "Para hacer hoy": grupos a los que vale la pena escribirles hoy
   const todo = data
     ? [
-        { id: 'today', icon: '❤️', text: `${plural(counts.today, 'cliente tiene', 'clientes tienen')} hoy su plato favorito` },
-        { id: 'weekday', icon: '📅', text: `${plural(counts.weekday, 'cliente suele', 'clientes suelen')} pedir este día de la semana` },
-        { id: 'due', icon: '⏱️', text: `A ${plural(counts.due, 'cliente le', 'clientes les')} toca pedir según su ritmo` },
-        loyaltyOn && { id: 'reward', icon: '⭐', text: `${plural(counts.reward, 'cliente está', 'clientes están')} cerca de su premio` },
-        { id: 'welcome', icon: '👋', text: `${plural(counts.welcome, 'cliente nuevo espera', 'clientes nuevos esperan')} un mensaje de bienvenida` },
-        { id: 'lapsed', icon: '💔', text: `${plural(counts.lapsed, 'cliente lleva', 'clientes llevan')} tiempo sin pedir` },
-      ].filter((t) => t && counts[t.id] > 0)
+        { id: 'today', icon: '❤️', text: `${plural(ready.today, 'cliente tiene', 'clientes tienen')} hoy su plato favorito` },
+        { id: 'weekday', icon: '📅', text: `${plural(ready.weekday, 'cliente suele', 'clientes suelen')} pedir este día de la semana` },
+        { id: 'due', icon: '⏱️', text: `A ${plural(ready.due, 'cliente le', 'clientes les')} toca pedir según su ritmo` },
+        loyaltyOn && { id: 'reward', icon: '⭐', text: `${plural(ready.reward, 'cliente está', 'clientes están')} cerca de su premio` },
+        { id: 'welcome', icon: '👋', text: `${plural(ready.welcome, 'cliente nuevo espera', 'clientes nuevos esperan')} un mensaje de bienvenida` },
+        { id: 'lapsed', icon: '💔', text: `${plural(ready.lapsed, 'cliente lleva', 'clientes llevan')} tiempo sin pedir` },
+      ].filter((t) => t && ready[t.id] > 0)
     : []
 
   return (
@@ -377,6 +416,14 @@ export default function CustomersSection({ onMakePiece }) {
       </div>
 
       {failed && <div className="a-notice is-error">No pudimos cargar los pedidos. Revisa tu conexión y toca Actualizar.</div>}
+
+      {!consentReady && (
+        <div className="a-notice">
+          <p>
+            <strong>Falta la autorización de tus clientes.</strong> Por la Ley 1581 (Habeas Data) necesitas su permiso para mandarles promociones. Corre el archivo <code>supabase/promos.sql</code> en Supabase y el formulario de pedido mostrará la casilla “Quiero recibir el menú y promociones”.
+          </p>
+        </div>
+      )}
 
       <div className="stats stats-4">
         <div className="stat">
@@ -566,7 +613,7 @@ export default function CustomersSection({ onMakePiece }) {
         <div ref={listRef} className="cust-anchor">
           <Card
             title="Tus clientes"
-            subtitle={`Frecuente: ${SEGMENT_RULES.frequent}+ pedidos · VIP: ${SEGMENT_RULES.vip}+ · Por recuperar: ${SEGMENT_RULES.lapsedDays}+ días sin pedir`}
+            subtitle={`Frecuente: ${SEGMENT_RULES.frequent}+ pedidos · VIP: ${SEGMENT_RULES.vip}+ · Por recuperar: ${SEGMENT_RULES.lapsedDays}+ días sin pedir${consentReady ? ' · Solo puedes escribirles a quienes aceptaron mensajes' : ''}`}
             actions={
               list.length > 0 && (
                 <button className="btn btn-ghost btn-sm" onClick={exportContacts} title="Guardar como contactos para tu lista de difusión">
@@ -619,6 +666,11 @@ export default function CustomersSection({ onMakePiece }) {
                           {main && <span className={`cust-badge ${BADGES[main].cls}`}>{BADGES[main].label}</span>}
                           {c.segments.includes('lapsed') && <span className="cust-badge is-lapsed">Por recuperar</span>}
                           {c.segments.includes('big') && <span className="cust-badge is-big">Pide para varios</span>}
+                          {optOut[c.key] ? (
+                            <span className="cust-badge is-off">No quiere mensajes</span>
+                          ) : consentReady ? (
+                            c.consent === true ? <span className="cust-badge is-ok">✓ Acepta mensajes</span> : <span className="cust-badge is-off">Sin autorización</span>
+                          ) : null}
                         </div>
                         <small>
                           {plural(c.orders, 'pedido', 'pedidos')} · {money(c.spent)} · último {ago(c.daysSince)}
@@ -681,6 +733,13 @@ export default function CustomersSection({ onMakePiece }) {
             c={openCustomer}
             store={store}
             contactedAt={contacted[openCustomer.key]}
+            allowed={allowed(openCustomer)}
+            consentReady={consentReady}
+            optedOut={!!optOut[openCustomer.key]}
+            onOptOut={(on) => {
+              setOptOutState(setOptOut(openCustomer.key, on))
+              toast(on ? 'Listo: no le volverás a escribir' : 'Lo volviste a habilitar', { icon: on ? '🔕' : '🔔' })
+            }}
             onSent={(key) => {
               setContacted(markContacted(key))
               toast('Abrimos WhatsApp con el mensaje', { icon: '💬' })

@@ -141,13 +141,18 @@ export function analyze(orders, store, { days = 90, now = new Date() } = {}) {
     const inPeriod = t >= since
     const c =
       cMap.get(key) ||
-      { key, name: '', ordersAll: 0, orders: 0, spent: 0, times: [], last: 0, items: new Map(), modes: { delivery: 0, pickup: 0 }, weekdays: Array(7).fill(0), itemCount: 0 }
+      { key, name: '', ordersAll: 0, orders: 0, spent: 0, times: [], last: 0, items: new Map(), modes: { delivery: 0, pickup: 0 }, weekdays: Array(7).fill(0), itemCount: 0, consent: null, consentAt: 0 }
     c.ordersAll += 1
     c.times.push(t)
     c.weekdays[new Date(t).getDay()] += 1
     if (t >= c.last) {
       c.last = t
       c.name = o.customer_name || c.name
+    }
+    // Autorización de promociones: vale la del pedido más reciente que la preguntó
+    if (typeof o.acepta_promos === 'boolean' && t >= c.consentAt) {
+      c.consent = o.acepta_promos
+      c.consentAt = t
     }
     if (inPeriod) {
       c.orders += 1
@@ -249,6 +254,7 @@ export function analyze(orders, store, { days = 90, now = new Date() } = {}) {
         recommend,
         reason,
         card,
+        consent: c.consent, // true: aceptó · false: dijo que no · null: nunca se le preguntó
         prefersDelivery: c.modes.delivery >= c.modes.pickup,
         segments,
       }
@@ -372,6 +378,36 @@ export function toVCard(customers, label = 'Fogón') {
     .map((c) => ['BEGIN:VCARD', 'VERSION:3.0', `FN:${esc(`${c.name} (${label})`)}`, `N:;${esc(c.name)};;;`, `TEL;TYPE=CELL:+57${c.phone}`, `NOTE:${esc(`Favorito: ${c.favorite?.name || '—'}`)}`, 'END:VCARD'].join('\r\n'))
     .join('\r\n')
 }
+
+/* ---------------- Quién pidió no recibir más mensajes (solo en este dispositivo) ---------------- */
+
+const OPTOUT_KEY = 'almuerzos:optout'
+
+export function readOptOut() {
+  try {
+    return JSON.parse(localStorage.getItem(OPTOUT_KEY)) || {}
+  } catch {
+    return {}
+  }
+}
+
+export function setOptOut(key, on) {
+  const all = readOptOut()
+  if (on) all[key] = Date.now()
+  else delete all[key]
+  try {
+    localStorage.setItem(OPTOUT_KEY, JSON.stringify(all))
+  } catch {
+    /* sin espacio */
+  }
+  return all
+}
+
+/**
+ * ¿Se le puede escribir con promociones? Con la casilla activa, solo a quien aceptó
+ * en su último pedido y no pidió que lo sacaran. Antes de activarla no hay cómo saberlo.
+ */
+export const canMessage = (c, { consentReady, optOut = {} }) => !optOut[c.key] && (!consentReady || c.consent === true)
 
 /* ---------------- A quién ya le escribí (solo en este dispositivo) ---------------- */
 

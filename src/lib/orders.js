@@ -15,7 +15,7 @@ const readLocal = () => {
 }
 
 /** Arma la fila que se guarda: compacta, sin fotos ni datos de más. */
-export function orderRecord({ id, items, customer, order, totals, gameCode, coupon }) {
+export function orderRecord({ id, items, customer, order, totals, gameCode, coupon, consent }) {
   const delivery = order.mode === 'delivery'
   return {
     code: id,
@@ -39,6 +39,8 @@ export function orderRecord({ id, items, customer, order, totals, gameCode, coup
     // Mini juego: código para jugar y cupón canjeado (solo si existen, para no romper bases sin juego.sql)
     ...(gameCode ? { game_code: gameCode } : {}),
     ...(coupon && totals.discount ? { coupon_code: coupon.code, discount: totals.discount } : {}),
+    // Autorización de promociones: solo si la base ya tiene la columna (supabase/promos.sql)
+    ...(typeof consent === 'boolean' ? { acepta_promos: consent } : {}),
   }
 }
 
