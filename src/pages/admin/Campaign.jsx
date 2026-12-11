@@ -10,7 +10,8 @@ import { CLOUD, uploadPhoto } from '../../lib/supabase'
 import { canvasToBlob, captionFor, featurable, renderPost, templateEmpty, TEMPLATES } from '../../lib/posts'
 import { fullUrl } from '../../lib/images'
 import { WhatsAppIcon } from '../../components/ui'
-import { AField, Card, fileToDataUrl, fileToJpeg } from './kit'
+import { AField, Card, fileToDataUrl, fileToJpeg, Segmented } from './kit'
+import CustomersSection from './Customers'
 
 const dayStamp = () => new Date().toISOString().slice(0, 10)
 
@@ -52,9 +53,9 @@ function ShareSheet({ item, store, onClose, onSavePost, onDeletePost }) {
   const { toast } = useToast()
   const isTemplate = item.kind === 'template'
   const t = item.template
-  const [productId, setProductId] = useState(() => (t?.pickProduct ? defaultProduct(store)?.id : ''))
+  const [productId, setProductId] = useState(() => (t?.pickProduct ? item.productId || defaultProduct(store)?.id : ''))
   const product = store.products.find((p) => p.id === productId)
-  const [caption, setCaption] = useState(() => (isTemplate ? captionFor(store, t, product) : item.post.caption || ''))
+  const [caption, setCaption] = useState(() => (isTemplate ? captionFor(store, t, product, item.extra) : item.post.caption || ''))
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState('')
   const [failed, setFailed] = useState(false)
@@ -66,7 +67,7 @@ function ShareSheet({ item, store, onClose, onSavePost, onDeletePost }) {
     setFile(null)
     setFailed(false)
     ;(async () => {
-      const blob = isTemplate ? await canvasToBlob(await renderPost(store, t, { product })) : await fetch(fullUrl(item.post.image)).then((r) => (r.ok ? r.blob() : Promise.reject()))
+      const blob = isTemplate ? await canvasToBlob(await renderPost(store, t, { product, extra: item.extra })) : await fetch(fullUrl(item.post.image)).then((r) => (r.ok ? r.blob() : Promise.reject()))
       if (!alive) return
       const name = `fogon-${isTemplate ? t.id : 'publicacion'}-${dayStamp()}.jpg`
       const f = new File([blob], name, { type: blob.type || 'image/jpeg' })
@@ -208,12 +209,13 @@ export default function CampaignSection({ confirm }) {
   const { config, updateConfig } = store
   const { toast } = useToast()
   const [open, setOpen] = useState(null)
+  const [view, setView] = useState('pieces')
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef(null)
   const campaign = config.campaign || {}
   const posts = campaign.posts || []
   const setCampaign = (patch) => updateConfig({ campaign: { ...campaign, ...patch } })
-  const templates = TEMPLATES.filter((t) => t.when(store))
+  const templates = TEMPLATES.filter((t) => !t.hidden && t.when(store))
 
   const savePost = (post) => {
     setCampaign({ posts: posts.map((p) => (p.id === post.id ? post : p)) })
@@ -249,8 +251,37 @@ export default function CampaignSection({ confirm }) {
     }
   }
 
+  // Desde "Clientes": abre una plantilla con el plato o las cifras que salieron del análisis
+  const makePiece = (templateId, { productId, extra } = {}) => {
+    setView('pieces')
+    setOpen({ kind: 'template', template: TEMPLATES.find((t) => t.id === templateId), productId, extra })
+  }
+
+  const tabs = (
+    <div className="campaign-tabs">
+      <Segmented
+        id="campaign-view"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'pieces', label: 'Piezas' },
+          { value: 'customers', label: 'Clientes' },
+        ]}
+      />
+    </div>
+  )
+
+  if (view === 'customers')
+    return (
+      <>
+        {tabs}
+        <CustomersSection onMakePiece={makePiece} />
+      </>
+    )
+
   return (
     <>
+      {tabs}
       <Card title="Datos de tus piezas" subtitle="Salen abajo en todas las publicaciones">
         <div className="a-grid-2">
           <AField label="WhatsApp de la campaña">

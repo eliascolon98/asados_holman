@@ -113,6 +113,29 @@ export const TEMPLATES = [
     caption: (s, d, link, p) => `🔥 ${p?.name || 'Plato del día'}${p?.price ? ` a ${money(p.price)}` : ''}\n${p?.description || ''}\nPídelo aquí 👉 ${link}`,
   },
   {
+    // Se abre desde "Clientes" con el plato que más se vende (no sale en la lista)
+    id: 'favorito',
+    group: 'dishes',
+    hidden: true,
+    name: 'El más pedido',
+    hint: 'El plato que más te piden',
+    pickProduct: true,
+    when: () => true,
+    data: (s) => {
+      const list = featurable(s)
+      return { list, empty: !list.length }
+    },
+    spec: (s, d, p) => ({
+      layout: 'photo',
+      ribbon: 'EL MÁS PEDIDO',
+      title: p?.name || 'El favorito de la casa',
+      subtitle: 'El favorito de nuestros clientes',
+      photo: imageOf(s, p),
+      price: p?.price ? money(p.price) : '',
+    }),
+    caption: (s, d, link, p) => `🏆 El más pedido en ${s.config.name}: ${p?.name || 'nuestro plato estrella'}${p?.price ? ` a ${money(p.price)}` : ''}.\n¿Ya lo probaste? Es el favorito de nuestros clientes 🔥\nPídelo aquí 👉 ${link}`,
+  },
+  {
     id: 'desayuno',
     group: 'dishes',
     name: 'Desayunos',
@@ -162,6 +185,28 @@ export const TEMPLATES = [
   },
 
   /* ---- Publicidad de la marca (sin platos) ---- */
+  {
+    // Se abre desde "Clientes" con las cifras reales del mes (no sale en la lista)
+    id: 'cifras',
+    group: 'brand',
+    hidden: true,
+    name: 'Nuestras cifras',
+    hint: 'Prueba social con tus números',
+    when: () => true,
+    spec: (s, d, p, x = {}) => ({
+      layout: 'steps',
+      ribbon: 'GRACIAS A TI',
+      title: `*${x.orders || 0}* almuerzos servidos este mes`,
+      steps: [
+        x.top && { icon: '🏆', text: `El más pedido: ${x.top}` },
+        x.repeatPct >= 30 && { icon: '🙌', text: `${Math.floor(x.repeatPct / 10)} de cada 10 clientes vuelven a pedir` },
+        x.customers && { icon: '❤️', text: `${x.customers} clientes ya nos probaron` },
+      ].filter(Boolean),
+      photo: s.config.heroImage,
+    }),
+    caption: (s, d, link, p, x = {}) =>
+      `🔥 ¡${x.orders || 0} almuerzos servidos este mes! Gracias a cada uno de ustedes 🙌${x.top ? `\nEl favorito: ${x.top}.` : ''}${x.repeatPct >= 30 ? `\n${Math.floor(x.repeatPct / 10)} de cada 10 clientes vuelven a pedir.` : ''}\n¿Ya nos probaste? Pide aquí 👉 ${link}`,
+  },
   {
     id: 'marca',
     group: 'brand',
@@ -890,10 +935,10 @@ function drawFooter(ctx, W, H, { phone, link, nequi }) {
 }
 
 /** Dibuja la pieza en un canvas nuevo. `scale` < 1 para miniaturas. */
-export async function renderPost(store, template, { product, scale = 1 } = {}) {
+export async function renderPost(store, template, { product, scale = 1, extra } = {}) {
   await fontsReady()
   const d = template.data ? template.data(store) : {}
-  const spec = template.spec(store, d, product)
+  const spec = template.spec(store, d, product, extra)
   const W = POST_W
   const H = POST_H
   const canvas = document.createElement('canvas')
@@ -952,9 +997,9 @@ export const canvasToBlob = (canvas, quality = 0.9) =>
   new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('imagen'))), 'image/jpeg', quality))
 
 /** Datos de la plantilla para armar el texto sugerido. */
-export function captionFor(store, template, product) {
+export function captionFor(store, template, product, extra) {
   const d = template.data ? template.data(store) : {}
-  return template.caption(store, d, campaignLink(store.config), product)
+  return template.caption(store, d, campaignLink(store.config), product, extra)
 }
 
 export const templateEmpty = (store, template) => (template.data ? template.data(store).empty : false)
